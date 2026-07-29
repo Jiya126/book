@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.38">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>2&nbsp; Anatomy of a Robot: Sensors, Actuators, and Compute – Building Intelligent Robots</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../chapters/03-the-math-you-need.html" rel="next">
+<link href="../chapters/01-what-is-a-robot.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-67d0cd22cf25cf1028e4887fff0a232d.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../styles.css">
+</head>
+
+<body class="nav-sidebar docked quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/01-what-is-a-robot.html">Part I — Foundations</a></li><li class="breadcrumb-item"><a href="../chapters/02-anatomy-of-a-robot.html"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Anatomy of a Robot: Sensors, Actuators, and Compute</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Building Intelligent Robots</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/your-username/book" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <div class="dropdown">
+      <a href="" title="Download" id="quarto-navigation-tool-dropdown-0" class="quarto-navigation-tool dropdown-toggle px-1" data-bs-toggle="dropdown" aria-expanded="false" role="link" aria-label="Download"><i class="bi bi-download"></i></a>
+      <ul class="dropdown-menu" aria-labelledby="quarto-navigation-tool-dropdown-0">
+          <li>
+            <a class="dropdown-item sidebar-tools-main-item" href="../Building-Intelligent-Robots.pdf">
+              <i class="bi bi-file-pdf pe-1"></i>
+            Download PDF
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item sidebar-tools-main-item" href="../Building-Intelligent-Robots.epub">
+              <i class="bi bi-journal pe-1"></i>
+            Download ePub
+            </a>
+          </li>
+      </ul>
+    </div>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part I — Foundations</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/01-what-is-a-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">What Is a Robot, Really?</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/02-anatomy-of-a-robot.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Anatomy of a Robot: Sensors, Actuators, and Compute</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/03-the-math-you-need.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">The Math You Actually Need</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part II — ROS 2: The Robot’s Nervous System</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/04-getting-started-ros2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Getting Started with ROS 2</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/05-nodes-topics-services-actions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Nodes, Topics, Services, and Actions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/06-describing-simulating-robots.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Describing and Simulating a Robot</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part III — Perception: Giving Robots Senses</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/07-computer-vision.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Computer Vision for Robots</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/08-deep-learning-object-detection.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Deep Learning for Perception: Object Detection</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/09-sensor-fusion-state-estimation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Sensor Fusion and State Estimation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part IV — Navigation: Moving with Purpose</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/10-localization-mapping-slam.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Localization and Mapping (SLAM)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/11-autonomous-navigation-nav2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Autonomous Navigation with Nav2</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part V — Decision-Making: The Robot’s Brain</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/12-reflexes-state-machines.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">From Reflexes to State Machines</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/13-behavior-trees-planning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Behaviour Trees and Task Planning</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part VI — Learning: Robots That Improve</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/14-machine-learning-foundations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Machine Learning Foundations for Robotics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/15-reinforcement-learning-control.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Reinforcement Learning for Robot Control</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part VII — The Frontier: Modern AI-Powered Robots</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-7" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/16-language-llm-vlm-agents.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Language and Robots: LLM &amp; VLM Agents</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/17-capstone-intelligent-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Capstone: Build a Complete Intelligent Robot</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="false">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-8" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/a-setup-troubleshooting.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Environment Setup &amp; Troubleshooting</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/b-python-linux-refresher.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Python &amp; Linux Refresher</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/c-math-reference.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Math Reference</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/d-sim-to-real-hardware.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">From Simulation to Real Hardware</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/e-where-to-go-next.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Where to Go Next</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#introduction" id="toc-introduction" class="nav-link active" data-scroll-target="#introduction"><span class="header-section-number">2.1</span> Introduction</a></li>
+  <li><a href="#sensors-how-a-robot-perceives" id="toc-sensors-how-a-robot-perceives" class="nav-link" data-scroll-target="#sensors-how-a-robot-perceives"><span class="header-section-number">2.2</span> Sensors: how a robot perceives</a>
+  <ul class="collapse">
+  <li><a href="#proprioceptive-sensors" id="toc-proprioceptive-sensors" class="nav-link" data-scroll-target="#proprioceptive-sensors"><span class="header-section-number">2.2.1</span> Proprioceptive sensors</a></li>
+  <li><a href="#exteroceptive-sensors" id="toc-exteroceptive-sensors" class="nav-link" data-scroll-target="#exteroceptive-sensors"><span class="header-section-number">2.2.2</span> Exteroceptive sensors</a></li>
+  <li><a href="#from-raw-signals-to-information" id="toc-from-raw-signals-to-information" class="nav-link" data-scroll-target="#from-raw-signals-to-information"><span class="header-section-number">2.2.3</span> From raw signals to information</a></li>
+  </ul></li>
+  <li><a href="#actuators-how-a-robot-acts" id="toc-actuators-how-a-robot-acts" class="nav-link" data-scroll-target="#actuators-how-a-robot-acts"><span class="header-section-number">2.3</span> Actuators: how a robot acts</a></li>
+  <li><a href="#compute-where-the-thinking-happens" id="toc-compute-where-the-thinking-happens" class="nav-link" data-scroll-target="#compute-where-the-thinking-happens"><span class="header-section-number">2.4</span> Compute: where the thinking happens</a></li>
+  <li><a href="#power-budgets" id="toc-power-budgets" class="nav-link" data-scroll-target="#power-budgets"><span class="header-section-number">2.5</span> Power budgets</a></li>
+  <li><a href="#hands-on-project-spec-a-bill-of-materials-for-the-simulated-robot" id="toc-hands-on-project-spec-a-bill-of-materials-for-the-simulated-robot" class="nav-link" data-scroll-target="#hands-on-project-spec-a-bill-of-materials-for-the-simulated-robot"><span class="header-section-number">2.6</span> Hands-on project: spec a bill of materials for the simulated robot</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">2.7</span> Exercises</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">2.8</span> Summary</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/your-username/book/edit/main/chapters/02-anatomy-of-a-robot.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/your-username/book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/01-what-is-a-robot.html">Part I — Foundations</a></li><li class="breadcrumb-item"><a href="../chapters/02-anatomy-of-a-robot.html"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Anatomy of a Robot: Sensors, Actuators, and Compute</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-anatomy" class="quarto-section-identifier"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Anatomy of a Robot: Sensors, Actuators, and Compute</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-tip callout-titled" title="Learning objectives">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Learning objectives
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>By the end of this chapter you will be able to:</p>
+<ul>
+<li>Identify the principal hardware building blocks of a robot and explain the role each plays in the sense–think–act loop.</li>
+<li>Describe what each common sensor measures, in what units, and with what characteristic limitations.</li>
+<li>Compare actuator types and reason quantitatively about the torque, speed, and precision trade-offs among them.</li>
+<li>Select an appropriate compute platform under real-time and power constraints, and justify the choice.</li>
+<li>Explain how a raw physical signal becomes usable information through sampling, quantization, and noise characterization.</li>
+</ul>
+</div>
+</div>
+<section id="introduction" class="level2" data-number="2.1">
+<h2 data-number="2.1" class="anchored" data-anchor-id="introduction"><span class="header-section-number">2.1</span> Introduction</h2>
+<p>The previous chapter (<a href="01-what-is-a-robot.html" class="quarto-xref"><span>Chapter 1</span></a>) established that every robot performs three functions — it senses, it thinks, and it acts. This chapter examines the physical substrate that makes each function possible. Sensing is the province of <em>sensors</em>, which convert physical quantities into electrical signals; acting is the province of <em>actuators</em>, which convert electrical energy into motion or force; and thinking runs on <em>compute</em>, the processors that transform sensor data into actuator commands. A fourth element, <em>power</em>, is easy to overlook on a laboratory bench yet frequently decides whether a design succeeds in the field.</p>
+<p>Understanding this hardware is not optional background for a book concerned chiefly with the <em>think</em> stage. The characteristics of the hardware propagate directly into the algorithms built on top of it. A localization filter is designed around the noise statistics of the specific sensors feeding it (<a href="09-sensor-fusion-state-estimation.html" class="quarto-xref"><span>Chapter 9</span></a>); a control loop is tuned to the response time and precision of specific motors; a perception pipeline is constrained by the throughput of the processor it runs on. An engineer who treats hardware as an interchangeable black box will misdiagnose failures that originate in the physics of the components. This chapter therefore develops enough hardware literacy to reason about those interactions, using the book’s running example — a simulated wheeled differential-drive mobile robot — as the concrete target.</p>
+<p>Because the book is simulation-first, none of these components need be purchased. A simulator such as Gazebo models sensors, actuators, and their imperfections in software. That makes it all the more important to understand what is being modelled: a simulated LiDAR is only useful insofar as the student knows what a real LiDAR measures and where it fails.</p>
+</section>
+<section id="sensors-how-a-robot-perceives" class="level2" data-number="2.2">
+<h2 data-number="2.2" class="anchored" data-anchor-id="sensors-how-a-robot-perceives"><span class="header-section-number">2.2</span> Sensors: how a robot perceives</h2>
+<p>A <strong>sensor</strong> is a device that converts a physical quantity — light, distance, angular rate, magnetic field — into an electrical signal that a processor can read. Sensors are conventionally divided into two families according to what they observe.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>A <strong>proprioceptive</strong> sensor measures the robot’s own internal state, such as joint angle, wheel rotation, or body acceleration. An <strong>exteroceptive</strong> sensor measures properties of the external environment, such as the distance to an obstacle or the appearance of a scene.</p>
+</div>
+</div>
+<p>The distinction matters because the two families fail in different ways and are combined for different purposes. Proprioceptive sensors are typically low-noise and high-rate but suffer from <em>drift</em>: small errors accumulate over time because they measure change rather than absolute state. Exteroceptive sensors provide absolute information about the world but are noisier, slower, and more easily confused by environmental conditions. Robust state estimation fuses the two, using exteroceptive measurements to correct the drift of proprioceptive ones — the central idea developed in <a href="09-sensor-fusion-state-estimation.html" class="quarto-xref"><span>Chapter 9</span></a> and <a href="10-localization-mapping-slam.html" class="quarto-xref"><span>Chapter 10</span></a>.</p>
+<section id="proprioceptive-sensors" class="level3" data-number="2.2.1">
+<h3 data-number="2.2.1" class="anchored" data-anchor-id="proprioceptive-sensors"><span class="header-section-number">2.2.1</span> Proprioceptive sensors</h3>
+<p><strong>Wheel encoders</strong> measure how far a wheel has rotated. A rotary encoder attached to a motor shaft emits a fixed number of electrical pulses per revolution; counting pulses yields angular displacement, and differentiating over time yields angular velocity. For a wheel of known radius, angular displacement converts directly to linear distance travelled. Encoders are inexpensive, high-rate, and precise, which is why they are the primary source of <em>odometry</em> — the estimate of a robot’s motion obtained by integrating its own wheel movements. Their limitation is fundamental: they measure wheel rotation, not ground motion. When a wheel slips, skids, or turns on a surface of uncertain radius, the encoder reports motion that did not occur. Because odometry integrates these measurements, the errors accumulate without bound; a robot relying on encoders alone becomes progressively less certain of its position the farther it travels.</p>
+<p><strong>Inertial measurement units (IMUs)</strong> combine an accelerometer, which measures linear acceleration along three axes, and a gyroscope, which measures angular velocity about three axes; many also include a magnetometer sensing the Earth’s magnetic field for absolute heading. An IMU reports the robot’s motion in its own body frame at high rate, independent of wheel contact, which makes it invaluable for sensing rotation and sudden movement. Its weakness mirrors that of the encoder. Recovering position requires integrating acceleration twice and orientation once; any constant bias in the raw signal grows linearly or quadratically with time, so an uncorrected IMU drifts even faster than wheel odometry. IMUs are thus almost never used alone but are fused with slower absolute references.</p>
+</section>
+<section id="exteroceptive-sensors" class="level3" data-number="2.2.2">
+<h3 data-number="2.2.2" class="anchored" data-anchor-id="exteroceptive-sensors"><span class="header-section-number">2.2.2</span> Exteroceptive sensors</h3>
+<p><strong>LiDAR</strong> (light detection and ranging) measures distance by emitting laser pulses and timing their reflections. A two-dimensional scanning LiDAR sweeps a beam through a plane and returns an array of range measurements at known angles — effectively a cross-sectional outline of the surroundings — while three-dimensional units sample a volume. LiDAR is accurate, has a long range, and works in darkness, which makes it a workhorse of mapping and navigation (<a href="10-localization-mapping-slam.html" class="quarto-xref"><span>Chapter 10</span></a>, <a href="11-autonomous-navigation-nav2.html" class="quarto-xref"><span>Chapter 11</span></a>). Its limitations are its cost, its difficulty with transparent or specular surfaces such as glass and polished metal, degraded performance in rain, fog, or dust, and the fact that a single planar scanner perceives only one horizontal slice of the world and is blind to obstacles above or below it.</p>
+<p><strong>Cameras</strong> measure light, producing a dense two-dimensional array of colour intensities. No other sensor conveys as much information per measurement, which is why vision underpins object recognition, scene understanding, and much of modern robot perception (<a href="07-computer-vision.html" class="quarto-xref"><span>Chapter 7</span></a>, <a href="08-deep-learning-object-detection.html" class="quarto-xref"><span>Chapter 8</span></a>). That richness is also the difficulty. A camera provides no direct measurement of distance; recovering three-dimensional structure from images requires additional computation or assumptions. Cameras are sensitive to illumination — glare, shadow, and darkness all degrade them — and their data volume strains both bandwidth and processing.</p>
+<p><strong>Depth cameras</strong> recover the missing distance dimension directly, outputting a per-pixel range image alongside colour. They achieve this by projecting a known infrared pattern and observing its deformation (structured light), by timing reflected light per pixel (time-of-flight), or by comparing two offset lenses (stereo). The result is a compact, close-range three-dimensional view well suited to manipulation and obstacle detection indoors. Their weaknesses are limited range (typically a few metres), degradation in bright sunlight that overwhelms the infrared projection, and characteristic errors at object edges and on reflective or absorptive surfaces.</p>
+<p><strong>Ultrasonic sensors</strong> emit a pulse of sound and time its echo. They are inexpensive, detect transparent surfaces that defeat LiDAR, and function in complete darkness. In exchange they are slow, short-range, and coarse: sound spreads in a wide cone, so an ultrasonic sensor reports that <em>something</em> is near without indicating where within that cone it lies.</p>
+<p><strong>Global positioning system (GPS)</strong> receivers estimate absolute position on the Earth’s surface by timing signals from orbiting satellites. GPS is the rare sensor that supplies drift-free absolute position, which makes it the natural anchor for outdoor navigation. It is, however, unavailable indoors and unreliable among tall buildings or dense foliage, its accuracy without augmentation is on the order of metres rather than centimetres, and its update rate is low.</p>
+<p>The complementary nature of these sensors is summarized below; the pattern of trading one virtue for another recurs throughout robotics.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Sensor</th>
+<th>Measures</th>
+<th>Key strengths</th>
+<th>Key limitations</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Encoder</td>
+<td>Wheel rotation</td>
+<td>Cheap, fast, precise</td>
+<td>Drifts; blind to wheel slip</td>
+</tr>
+<tr class="even">
+<td>IMU</td>
+<td>Acceleration, angular rate</td>
+<td>Fast, no external reference</td>
+<td>Drifts rapidly when integrated</td>
+</tr>
+<tr class="odd">
+<td>LiDAR</td>
+<td>Distance (angular scan)</td>
+<td>Accurate, long range, works in dark</td>
+<td>Costly; struggles with glass, fog</td>
+</tr>
+<tr class="even">
+<td>Camera</td>
+<td>Light intensity</td>
+<td>Very information-rich</td>
+<td>No direct depth; light-sensitive</td>
+</tr>
+<tr class="odd">
+<td>Depth camera</td>
+<td>Per-pixel distance</td>
+<td>Dense 3D, compact</td>
+<td>Short range; poor in sunlight</td>
+</tr>
+<tr class="even">
+<td>Ultrasonic</td>
+<td>Distance (sound echo)</td>
+<td>Cheap; sees transparent surfaces</td>
+<td>Slow, coarse, short range</td>
+</tr>
+<tr class="odd">
+<td>GPS</td>
+<td>Absolute position</td>
+<td>Drift-free, global</td>
+<td>Outdoor only; metre-level accuracy</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="from-raw-signals-to-information" class="level3" data-number="2.2.3">
+<h3 data-number="2.2.3" class="anchored" data-anchor-id="from-raw-signals-to-information"><span class="header-section-number">2.2.3</span> From raw signals to information</h3>
+<p>A sensor does not deliver the quantity an engineer wants; it delivers a stream of numbers with physical characteristics that must be understood before those numbers can be trusted. Four properties govern this translation.</p>
+<p>The <strong>sampling rate</strong> is how often the sensor is read, measured in hertz. It sets an absolute ceiling on how quickly the robot can perceive change: a 10 Hz LiDAR delivers a fresh view only every 100 ms, so an obstacle appearing between scans is invisible until the next one. A classical result, the <em>Nyquist–Shannon sampling theorem</em>, states that to reconstruct a signal faithfully the sampling rate must exceed twice the highest frequency present in the signal; sampling too slowly produces <em>aliasing</em>, in which fast variations masquerade as slow ones. The perception loop can therefore be no faster than its slowest essential sensor.</p>
+<p>The <strong>resolution</strong> is the smallest change the sensor can distinguish, fixed largely by the number of bits used to represent each reading. An analog-to-digital converter with <span class="math inline">\(n\)</span> bits divides its input range into <span class="math inline">\(2^n\)</span> discrete levels; a reading falling between two levels is rounded, introducing <em>quantization error</em>. A 12-bit encoder resolves one revolution into <span class="math inline">\(4096\)</span> steps, so its finest measurable rotation is roughly <span class="math inline">\(0.088°\)</span>, and no downstream computation can recover angular detail finer than that.</p>
+<p><strong>Noise</strong> is the random component of a measurement. Even a perfectly still sensor reports slightly different values on successive reads, scattered about the true value. Noise is characterized statistically — most often by a standard deviation quantifying the spread — and this characterization is precisely the input that state estimators require in order to weight each measurement appropriately (<a href="09-sensor-fusion-state-estimation.html" class="quarto-xref"><span>Chapter 9</span></a>). A sensor without a known noise model cannot be fused correctly with others.</p>
+<p><strong>Bandwidth</strong> here denotes the volume of data a sensor produces per unit time, the product of its resolution and its rate. It is the constraint that most often surprises newcomers, because it determines whether the compute and communication systems can keep up. A single colour camera at <span class="math inline">\(1920 \times 1080\)</span> pixels, three bytes per pixel, and 30 frames per second generates roughly <span class="math inline">\(1920 \times 1080 \times 3 \times 30 \approx 186\)</span> megabytes per second — far more than a low-power processor can analyse in real time, and enough to saturate a modest network link. Bandwidth is what forces the compute choices discussed below.</p>
+<div class="callout callout-style-default callout-important callout-titled" title="A sensor is a model, not a window">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Important</span>A sensor is a model, not a window
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>No sensor reports ground truth. Each returns a sampled, quantized, noisy, band-limited proxy for a physical quantity, valid only within a stated range and set of conditions. Every perception and estimation algorithm in this book is, at bottom, an attempt to recover a trustworthy estimate of the world from such imperfect proxies. Treating a sensor reading as if it were the truth is the most common source of robotics failures, and the reason <a href="03-the-math-you-need.html" class="quarto-xref"><span>Chapter 3</span></a> develops the probability needed to reason about uncertainty.</p>
+</div>
+</div>
+</section>
+</section>
+<section id="actuators-how-a-robot-acts" class="level2" data-number="2.3">
+<h2 data-number="2.3" class="anchored" data-anchor-id="actuators-how-a-robot-acts"><span class="header-section-number">2.3</span> Actuators: how a robot acts</h2>
+<p>An <strong>actuator</strong> converts a control signal, usually accompanied by electrical power, into physical motion or force. For the wheeled robots of this book the dominant actuator is the electric motor, of which three types recur.</p>
+<p>A <strong>DC motor</strong> spins continuously when a voltage is applied, with speed rising with voltage and torque rising with current. DC motors are simple, inexpensive, and deliver high speed, but on their own they offer no information about position and only crude control of it. They are therefore paired with a <em>gearbox</em>, which trades speed for torque, and an <em>encoder</em>, which closes the loop by reporting the resulting rotation. The combination of a DC motor, gearbox, and encoder — a <em>gearmotor</em> with feedback — is the standard drive for a differential-drive robot’s wheels.</p>
+<p>A <strong>servo motor</strong> integrates a motor, gearbox, sensor, and control circuit into one unit that moves to a commanded position or holds a commanded speed and corrects itself against disturbance. Servos are the natural choice where a specific angle must be achieved and maintained — steering a joint, aiming a sensor, actuating a gripper. Their precision and built-in feedback come at higher cost and, in hobby-grade units, limited range of travel.</p>
+<p>A <strong>stepper motor</strong> advances in fixed angular increments, one <em>step</em> per command pulse, so its position can be commanded precisely without any feedback sensor by simply counting the pulses issued. This makes steppers attractive for open-loop precision in 3D printers and camera mounts. The cost is efficiency and reliability under load: a stepper draws substantial current even while holding still, and if overloaded it silently <em>skips</em> steps, losing track of its position with no error reported.</p>
+<p>Beyond wheels, <strong>grippers</strong> and other <strong>end effectors</strong> let a robot manipulate objects. A gripper’s actuator must be controllable in force as well as position — enough grip to hold an object, not so much as to crush it — which is why force-sensing and compliant designs matter for manipulation. Mobile manipulation, mounting an arm on a mobile base, combines the actuation concerns of both.</p>
+<p>The choice among actuators is governed by three quantities in tension. <strong>Torque</strong> is the rotational force available, which sets what loads the actuator can move or hold. <strong>Speed</strong> is how fast it can move, and for a given motor and power supply, speed and torque trade against each other: a gearbox that multiplies torque divides speed in the same proportion. <strong>Precision</strong> is how finely and repeatably position can be commanded. No single actuator maximizes all three, and the engineering task is to match the profile to the job.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Actuator</th>
+<th>Motion</th>
+<th>Precision</th>
+<th>Feedback</th>
+<th>Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>DC motor + encoder</td>
+<td>Continuous rotation</td>
+<td>Moderate (closed loop)</td>
+<td>External encoder</td>
+<td>Drive wheels</td>
+</tr>
+<tr class="even">
+<td>Servo motor</td>
+<td>Bounded position</td>
+<td>High</td>
+<td>Built in</td>
+<td>Joints, steering, grippers</td>
+</tr>
+<tr class="odd">
+<td>Stepper motor</td>
+<td>Incremental rotation</td>
+<td>High (open loop)</td>
+<td>None (counts steps)</td>
+<td>Precise positioning, low load</td>
+</tr>
+</tbody>
+</table>
+<p>For the running example, each drive wheel is powered by a DC gearmotor with an encoder: the gearbox supplies the torque to accelerate the robot, the motor supplies adequate speed, and the encoder supplies the odometry that later chapters build upon. The trade-off is deliberate and typical — precision in position is sacrificed for the torque and speed a mobile base needs, and the lost precision is recovered downstream by fusing encoder odometry with other sensors.</p>
+</section>
+<section id="compute-where-the-thinking-happens" class="level2" data-number="2.4">
+<h2 data-number="2.4" class="anchored" data-anchor-id="compute-where-the-thinking-happens"><span class="header-section-number">2.4</span> Compute: where the thinking happens</h2>
+<p>The <em>think</em> stage runs on a processor, and the appropriate class of processor depends on the computation demanded. Three broad tiers span the field.</p>
+<p>A <strong>microcontroller</strong> is a small, inexpensive, low-power chip that runs a single program directly on the hardware, without an operating system intervening. Its virtue is <em>determinism</em>: because nothing preempts it, it executes a control loop at a fixed, guaranteed rate. This makes microcontrollers ideal for low-level tasks that must never be late — reading encoders, driving motors, running a tight feedback loop — but their modest processing power puts perception and planning out of reach.</p>
+<p>A <strong>single-board computer (SBC)</strong> is a complete computer on one board, running a full operating system such as Linux. A Raspberry Pi represents the general-purpose end of this class, capable of running the ROS 2 software stack introduced in <a href="04-getting-started-ros2.html" class="quarto-xref"><span>Chapter 4</span></a>, handling communication, and coordinating the robot’s behaviour. An NVIDIA Jetson adds an onboard graphics processing unit (GPU), enabling the parallel computation that neural-network perception demands (<a href="08-deep-learning-object-detection.html" class="quarto-xref"><span>Chapter 8</span></a>), and is consequently the common choice when a mobile robot must run deep-learning models without a network connection. SBCs are far more capable than microcontrollers but draw more power and, because they run a multitasking operating system, cannot by themselves guarantee that any single task meets a hard deadline.</p>
+<p>A <strong>GPU workstation</strong> is a full desktop or server with a powerful discrete GPU. It is the platform for training machine-learning models (<a href="14-machine-learning-foundations.html" class="quarto-xref"><span>Chapter 14</span></a>, <a href="15-reinforcement-learning-control.html" class="quarto-xref"><span>Chapter 15</span></a>) and for perception too heavy for onboard hardware, but it is fixed in place and power-hungry. A common architecture divides labour across tiers: a workstation trains a model offline, the trained model is deployed to a Jetson aboard the robot for real-time inference, and a microcontroller handles the hard-real-time motor control beneath it.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>A <strong>real-time</strong> system is one whose correctness depends not only on producing the right result but on producing it within a guaranteed time bound. A <em>hard</em> real-time task fails outright if it misses its deadline; a <em>soft</em> real-time task merely degrades.</p>
+</div>
+</div>
+<p>Real-time constraints explain the division of labour above. A balancing or wheel-speed control loop is hard real-time: a command that arrives ten milliseconds late can destabilize the robot, so such loops belong on a deterministic microcontroller. A path planner is soft real-time: a plan computed slightly late is still useful, so it can run on an operating system that occasionally pauses it. Matching each task to a platform that can meet its timing requirement — rather than running everything on the most powerful available processor — is a central design decision. In simulation these timing questions are muted, since the simulator can slow the passage of virtual time to match available compute, but they return in force on physical hardware and are worth understanding from the outset.</p>
+</section>
+<section id="power-budgets" class="level2" data-number="2.5">
+<h2 data-number="2.5" class="anchored" data-anchor-id="power-budgets"><span class="header-section-number">2.5</span> Power budgets</h2>
+<p>Every component consumes electrical power, and on an untethered robot that power comes from a finite battery. A <strong>power budget</strong> is an accounting of supply against demand: the energy the battery stores against the rate at which the components draw it.</p>
+<p>Energy storage is quoted in watt-hours (Wh), the product of the battery’s voltage and its charge capacity in ampere-hours (Ah). Each component draws a current that, times the supply voltage, gives its power consumption in watts. Dividing available energy by total power draw yields, to a first approximation, the operating time:</p>
+<p><span class="math display">\[
+t_{\text{run}} \;\approx\; \frac{E_{\text{battery}} \,[\text{Wh}]}{P_{\text{total}} \,[\text{W}]}.
+\]</span></p>
+<p>A robot carrying a 100 Wh battery and drawing 50 W runs for roughly two hours. The approximation is optimistic — batteries should not be fully discharged, their capacity falls in the cold, and motors draw far more than their nominal current when accelerating or stalled — so a prudent design applies a safety margin and sizes for the <em>peak</em> draw, not merely the average.</p>
+<p>The reason this deserves its own section is that power is where laboratory success and field success diverge. On a bench the robot is tethered to wall power and idle, drawing little; in the field it runs on battery under load, and the very components that make it capable — a GPU for perception, motors climbing a slope — are the ones that drain it fastest. A design that ignores the power budget “works on the desk” and fails on the floor. The trade-off is unavoidable: more sensing and more compute buy more capability at the cost of more power and less endurance, and the engineer must place the balance deliberately.</p>
+<div class="callout callout-style-default callout-tip callout-titled" title="Why this matters">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Why this matters
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Power couples the three subsystems that the rest of this book treats separately. A richer sensor suite raises data bandwidth, which demands more compute, which draws more power, which shortens endurance or forces a heavier battery, which demands stronger actuators to carry it. Hardware choices cannot be made in isolation; the bill of materials is a single interlocking system, which is exactly why this chapter’s project asks you to justify it as a whole.</p>
+</div>
+</div>
+</section>
+<section id="hands-on-project-spec-a-bill-of-materials-for-the-simulated-robot" class="level2" data-number="2.6">
+<h2 data-number="2.6" class="anchored" data-anchor-id="hands-on-project-spec-a-bill-of-materials-for-the-simulated-robot"><span class="header-section-number">2.6</span> Hands-on project: spec a bill of materials for the simulated robot</h2>
+<p>The objective of this project is to reason about hardware as an integrated system by producing and defending a <strong>bill of materials (BOM)</strong> for the book’s simulated differential-drive robot. No purchasing or programming is required; the deliverable is a justified specification. Although the robot lives in simulation, specifying it as if it were physical forces the trade-off reasoning this chapter develops, and the same component list determines which sensors and actuators must be modelled in the Gazebo description built in <a href="06-describing-simulating-robots.html" class="quarto-xref"><span>Chapter 6</span></a>. (An optional worked reference specification is provided in <code>code/ch02-anatomy/</code>.)</p>
+<p>Produce a specification table listing each component the robot requires, and accompany it with a written justification addressing the following:</p>
+<ol type="1">
+<li><strong>Sensing.</strong> Choose a sensor suite sufficient for the robot to perform odometry and to detect obstacles for the navigation of <a href="11-autonomous-navigation-nav2.html" class="quarto-xref"><span>Chapter 11</span></a>. For each sensor, state what it measures, why it is included, and which limitation from this chapter motivates pairing it with another sensor.</li>
+<li><strong>Actuation.</strong> Specify the drive actuators for a differential-drive base and justify the torque, speed, and precision trade-off implied by the choice.</li>
+<li><strong>Compute.</strong> Select a compute platform (or a combination across tiers) and defend it against the real-time and bandwidth demands of the tasks in later chapters, estimating the camera and LiDAR data bandwidth as part of the argument.</li>
+<li><strong>Power.</strong> Estimate the total power draw, choose a battery, and compute the expected runtime, stating the safety margin you apply and why.</li>
+</ol>
+<p>A strong submission makes the couplings explicit: it shows how the sensing choice drives the compute choice, and how both drive the power choice.</p>
+</section>
+<section id="exercises" class="level2" data-number="2.7">
+<h2 data-number="2.7" class="anchored" data-anchor-id="exercises"><span class="header-section-number">2.7</span> Exercises</h2>
+<ol type="1">
+<li>⭐ Match each of five sensors (encoder, IMU, LiDAR, depth camera, GPS) to the one of five tasks it is best suited for (indoor obstacle detection, wheel odometry, absolute outdoor position, detecting body rotation, long-range mapping), and justify each pairing in one sentence.</li>
+<li>⭐ Explain, with reference to drift, why a robot cannot navigate reliably over long distances using wheel encoders alone, and name the class of sensor whose measurements correct that drift.</li>
+<li>⭐⭐ Compute the total data bandwidth, in megabytes per second, of a robot equipped with one <span class="math inline">\(1280 \times 720\)</span> colour camera (3 bytes per pixel) at 30 Hz and one 2D LiDAR returning 1080 range readings (4 bytes each) at 10 Hz. State which sensor dominates and what this implies for the compute platform.</li>
+<li>⭐⭐ A DC gearmotor is offered with two gearboxes: one giving high speed and low torque, the other low speed and high torque. Explain the physical trade-off and recommend one for a robot that must climb a gentle ramp while carrying a payload, justifying the choice.</li>
+<li>⭐⭐⭐ Given a 96 Wh battery, a Jetson-class computer drawing 15 W, two drive motors drawing 20 W each under load, and a sensor suite drawing 5 W, estimate the robot’s runtime. Then apply a realistic safety margin, account for the fact that motors draw roughly triple their nominal current during acceleration, and discuss how you would revise the component selection if the required mission time were three hours.</li>
+</ol>
+</section>
+<section id="summary" class="level2" data-number="2.8">
+<h2 data-number="2.8" class="anchored" data-anchor-id="summary"><span class="header-section-number">2.8</span> Summary</h2>
+<p>A robot is an integrated system of sensors, actuators, compute, and power, and its capabilities emerge from how these are chosen together rather than from any component in isolation. Sensors convert physical quantities into signals and divide into proprioceptive types, which measure the robot’s own state precisely but drift, and exteroceptive types, which measure the world absolutely but noisily; robust perception fuses the two. Every sensor reading is a sampled, quantized, noisy, band-limited proxy for the truth, characterized by its rate, resolution, noise, and bandwidth. Actuators convert commands into motion, trading torque against speed against precision, with DC gearmotors, servos, and steppers each occupying a distinct point in that space. Compute spans deterministic microcontrollers for hard-real-time control, single-board computers for coordination and onboard perception, and GPU workstations for training, matched to tasks by their timing requirements. Power ties the whole together, and a design that ignores its budget succeeds on the bench and fails in the field. This hardware literacy underlies the mathematics of <a href="03-the-math-you-need.html" class="quarto-xref"><span>Chapter 3</span></a> and every system built in the chapters that follow.</p>
+<p><strong>Key terms:</strong> sensor, actuator, proprioceptive, exteroceptive, encoder, IMU, LiDAR, depth camera, odometry, drift, sampling rate, resolution, quantization, noise, bandwidth, DC motor, servo, stepper, torque–speed trade-off, microcontroller, single-board computer, GPU, real-time, power budget.</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../chapters/01-what-is-a-robot.html" class="pagination-link" aria-label="What Is a Robot, Really?">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">What Is a Robot, Really?</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../chapters/03-the-math-you-need.html" class="pagination-link" aria-label="The Math You Actually Need">
+        <span class="nav-page-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">The Math You Actually Need</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/your-username/book/edit/main/chapters/02-anatomy-of-a-robot.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/your-username/book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>

@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.38">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>7&nbsp; Computer Vision for Robots – Building Intelligent Robots</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../chapters/08-deep-learning-object-detection.html" rel="next">
+<link href="../chapters/06-describing-simulating-robots.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-67d0cd22cf25cf1028e4887fff0a232d.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../styles.css">
+</head>
+
+<body class="nav-sidebar docked quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/07-computer-vision.html">Part III — Perception: Giving Robots Senses</a></li><li class="breadcrumb-item"><a href="../chapters/07-computer-vision.html"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Computer Vision for Robots</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Building Intelligent Robots</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/your-username/book" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <div class="dropdown">
+      <a href="" title="Download" id="quarto-navigation-tool-dropdown-0" class="quarto-navigation-tool dropdown-toggle px-1" data-bs-toggle="dropdown" aria-expanded="false" role="link" aria-label="Download"><i class="bi bi-download"></i></a>
+      <ul class="dropdown-menu" aria-labelledby="quarto-navigation-tool-dropdown-0">
+          <li>
+            <a class="dropdown-item sidebar-tools-main-item" href="../Building-Intelligent-Robots.pdf">
+              <i class="bi bi-file-pdf pe-1"></i>
+            Download PDF
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item sidebar-tools-main-item" href="../Building-Intelligent-Robots.epub">
+              <i class="bi bi-journal pe-1"></i>
+            Download ePub
+            </a>
+          </li>
+      </ul>
+    </div>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part I — Foundations</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/01-what-is-a-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">What Is a Robot, Really?</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/02-anatomy-of-a-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Anatomy of a Robot: Sensors, Actuators, and Compute</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/03-the-math-you-need.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">The Math You Actually Need</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part II — ROS 2: The Robot’s Nervous System</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/04-getting-started-ros2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Getting Started with ROS 2</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/05-nodes-topics-services-actions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Nodes, Topics, Services, and Actions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/06-describing-simulating-robots.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Describing and Simulating a Robot</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part III — Perception: Giving Robots Senses</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/07-computer-vision.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Computer Vision for Robots</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/08-deep-learning-object-detection.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Deep Learning for Perception: Object Detection</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/09-sensor-fusion-state-estimation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Sensor Fusion and State Estimation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part IV — Navigation: Moving with Purpose</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/10-localization-mapping-slam.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Localization and Mapping (SLAM)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/11-autonomous-navigation-nav2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Autonomous Navigation with Nav2</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part V — Decision-Making: The Robot’s Brain</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/12-reflexes-state-machines.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">From Reflexes to State Machines</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/13-behavior-trees-planning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Behaviour Trees and Task Planning</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part VI — Learning: Robots That Improve</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/14-machine-learning-foundations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Machine Learning Foundations for Robotics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/15-reinforcement-learning-control.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Reinforcement Learning for Robot Control</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part VII — The Frontier: Modern AI-Powered Robots</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-7" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/16-language-llm-vlm-agents.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Language and Robots: LLM &amp; VLM Agents</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/17-capstone-intelligent-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Capstone: Build a Complete Intelligent Robot</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="false">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-8" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/a-setup-troubleshooting.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Environment Setup &amp; Troubleshooting</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/b-python-linux-refresher.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Python &amp; Linux Refresher</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/c-math-reference.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Math Reference</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/d-sim-to-real-hardware.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">From Simulation to Real Hardware</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/e-where-to-go-next.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Where to Go Next</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#introduction" id="toc-introduction" class="nav-link active" data-scroll-target="#introduction"><span class="header-section-number">7.1</span> Introduction</a></li>
+  <li><a href="#images-as-data" id="toc-images-as-data" class="nav-link" data-scroll-target="#images-as-data"><span class="header-section-number">7.2</span> Images as data</a>
+  <ul class="collapse">
+  <li><a href="#channels-and-colour-spaces" id="toc-channels-and-colour-spaces" class="nav-link" data-scroll-target="#channels-and-colour-spaces"><span class="header-section-number">7.2.1</span> Channels and colour spaces</a></li>
+  </ul></li>
+  <li><a href="#opencv-in-ros-2" id="toc-opencv-in-ros-2" class="nav-link" data-scroll-target="#opencv-in-ros-2"><span class="header-section-number">7.3</span> OpenCV in ROS 2</a></li>
+  <li><a href="#core-operations" id="toc-core-operations" class="nav-link" data-scroll-target="#core-operations"><span class="header-section-number">7.4</span> Core operations</a>
+  <ul class="collapse">
+  <li><a href="#filtering" id="toc-filtering" class="nav-link" data-scroll-target="#filtering"><span class="header-section-number">7.4.1</span> Filtering</a></li>
+  <li><a href="#thresholding" id="toc-thresholding" class="nav-link" data-scroll-target="#thresholding"><span class="header-section-number">7.4.2</span> Thresholding</a></li>
+  <li><a href="#colour-segmentation" id="toc-colour-segmentation" class="nav-link" data-scroll-target="#colour-segmentation"><span class="header-section-number">7.4.3</span> Colour segmentation</a></li>
+  <li><a href="#edge-detection" id="toc-edge-detection" class="nav-link" data-scroll-target="#edge-detection"><span class="header-section-number">7.4.4</span> Edge detection</a></li>
+  <li><a href="#contours" id="toc-contours" class="nav-link" data-scroll-target="#contours"><span class="header-section-number">7.4.5</span> Contours</a></li>
+  </ul></li>
+  <li><a href="#camera-calibration" id="toc-camera-calibration" class="nav-link" data-scroll-target="#camera-calibration"><span class="header-section-number">7.5</span> Camera calibration</a></li>
+  <li><a href="#the-perception-pipeline-pattern" id="toc-the-perception-pipeline-pattern" class="nav-link" data-scroll-target="#the-perception-pipeline-pattern"><span class="header-section-number">7.6</span> The perception pipeline pattern</a></li>
+  <li><a href="#hands-on-project-colourline-follower" id="toc-hands-on-project-colourline-follower" class="nav-link" data-scroll-target="#hands-on-project-colourline-follower"><span class="header-section-number">7.7</span> Hands-on project: colour/line follower</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">7.8</span> Exercises</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">7.9</span> Summary</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/your-username/book/edit/main/chapters/07-computer-vision.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/your-username/book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/07-computer-vision.html">Part III — Perception: Giving Robots Senses</a></li><li class="breadcrumb-item"><a href="../chapters/07-computer-vision.html"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Computer Vision for Robots</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-cv" class="quarto-section-identifier"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Computer Vision for Robots</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-tip callout-titled" title="Learning objectives">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Learning objectives
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>By the end of this chapter you will be able to:</p>
+<ul>
+<li>Explain how a digital image represents the world as data, and why the choice of colour space matters for perception.</li>
+<li>Move camera images between ROS 2 and OpenCV using <code>cv_bridge</code>, respecting standard image topic conventions.</li>
+<li>Apply the core image-processing operations — filtering, thresholding, edge detection, contours, and colour segmentation.</li>
+<li>Explain what camera calibration recovers and why an uncalibrated camera limits geometric perception.</li>
+<li>Structure perception as a reusable pipeline that turns pixels into a decision the robot can act on.</li>
+</ul>
+</div>
+</div>
+<section id="introduction" class="level2" data-number="7.1">
+<h2 data-number="7.1" class="anchored" data-anchor-id="introduction"><span class="header-section-number">7.1</span> Introduction</h2>
+<p>A camera is the richest and cheapest sensor a mobile robot can carry. A single frame contains information about colour, shape, texture, motion, and — with the right geometry — distance. That richness is also the difficulty: unlike an encoder, which reports a single number with an obvious meaning, a camera delivers hundreds of thousands of numbers whose meaning is entirely implicit. Computer vision is the discipline of recovering meaning from those numbers, and it occupies the <em>perception</em> portion of the <em>think</em> stage introduced in <a href="01-what-is-a-robot.html" class="quarto-xref"><span>Chapter 1</span></a>.</p>
+<p>This chapter treats <em>classical</em> computer vision: the deterministic, well-understood operations that transform pixels into geometric and semantic facts without any learned model. These techniques are fast, transparent, and require no training data, which makes them the right first tool for a great many robotics problems — following a line, tracking a coloured target, detecting an obstacle boundary. They also establish the vocabulary and the pipeline structure that the learned methods of <a href="08-deep-learning-object-detection.html" class="quarto-xref"><span>Chapter 8</span></a> build upon. We work throughout with the camera mounted on our simulated differential-drive robot, processing its images inside a ROS 2 node.</p>
+</section>
+<section id="images-as-data" class="level2" data-number="7.2">
+<h2 data-number="7.2" class="anchored" data-anchor-id="images-as-data"><span class="header-section-number">7.2</span> Images as data</h2>
+<p>A digital image is a rectangular grid of <em>pixels</em>. Each pixel stores one or more numbers describing the light measured at that location. A grayscale image stores a single intensity value per pixel, conventionally an 8-bit unsigned integer in the range <span class="math inline">\([0, 255]\)</span>, where 0 is black and 255 is white. A colour image stores several such values per pixel, one per <em>channel</em>.</p>
+<p>The image as a whole is therefore a three-dimensional array of shape <code>(height, width, channels)</code>. For a 640×480 colour image this is <span class="math inline">\(640 \times 480 \times 3
+= 921{,}600\)</span> numbers per frame, arriving perhaps thirty times a second. Two consequences follow immediately and shape everything in this chapter. First, vision is computationally demanding, so efficient array operations matter. Second, the raw numbers are a very indirect encoding of anything a robot cares about; extracting the fact “there is a red ball ahead” requires deliberate processing.</p>
+<section id="channels-and-colour-spaces" class="level3" data-number="7.2.1">
+<h3 data-number="7.2.1" class="anchored" data-anchor-id="channels-and-colour-spaces"><span class="header-section-number">7.2.1</span> Channels and colour spaces</h3>
+<p>The channels of a colour image acquire meaning only through a <em>colour space</em> — a convention that assigns physical or perceptual significance to each number. Two colour spaces dominate robotics.</p>
+<p>The <strong>RGB</strong> space (in OpenCV, stored in <strong>BGR</strong> byte order for historical reasons) represents each pixel by the intensities of red, green, and blue light. RGB is how cameras capture and screens display images, so it is the native format of image data. Its weakness is that the three channels are strongly coupled to <em>brightness</em>: as a surface moves into shadow, all three of its RGB values fall together. The colour of an object and the illumination on it are entangled in every channel, which makes RGB a poor space in which to ask “what colour is this object?”</p>
+<p>The <strong>HSV</strong> space separates that entanglement. It represents each pixel by <em>hue</em> (the dominant wavelength — what we ordinarily mean by “colour”, as an angle from 0 to 179 in OpenCV’s 8-bit encoding), <em>saturation</em> (the colourfulness or purity), and <em>value</em> (the brightness). Because hue is largely independent of brightness, a coloured object retains roughly the same hue whether it is in sunlight or shadow, even though its RGB values change dramatically.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>A <strong>colour space</strong> is a coordinate system for describing colours. Converting between colour spaces, such as from RGB to HSV, is a fixed per-pixel transformation that changes the representation of the image without adding or discarding information.</p>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip callout-titled" title="Why this matters">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Why this matters
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Almost every classical colour-based detector in robotics operates in HSV rather than RGB. Segmenting an object by a range of hue and saturation tolerates the lighting variation that would defeat the same threshold expressed in RGB. When a colour detector “works in the lab but fails by the window,” the cause is very often a threshold written in RGB that should have been written in HSV.</p>
+</div>
+</div>
+</section>
+</section>
+<section id="opencv-in-ros-2" class="level2" data-number="7.3">
+<h2 data-number="7.3" class="anchored" data-anchor-id="opencv-in-ros-2"><span class="header-section-number">7.3</span> OpenCV in ROS 2</h2>
+<p><strong>OpenCV</strong> is the standard open-source library for classical computer vision. It represents images as NumPy arrays in Python, so the pixel arrays described above are manipulated with ordinary array operations and OpenCV’s optimized functions.</p>
+<p>ROS 2, however, transports images in its own message type, <code>sensor_msgs/msg/Image</code>, which packs the pixel bytes together with metadata: width, height, the encoding (<code>bgr8</code>, <code>mono8</code>, <code>rgb8</code>, and so on), and a header carrying a timestamp and the name of the coordinate frame in which the image was captured. The bridge between the ROS 2 message and the OpenCV array is the <strong><code>cv_bridge</code></strong> library.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong><code>cv_bridge</code></strong> is a ROS 2 library that converts between <code>sensor_msgs/msg/Image</code> messages and OpenCV image arrays, handling the encoding and memory layout so that perception code can work in native OpenCV form.</p>
+</div>
+</div>
+<p>By convention, camera drivers and simulators publish images on a topic named <code>image_raw</code> within a camera namespace (for example <code>/camera/image_raw</code>), alongside a <code>camera_info</code> topic carrying the calibration parameters discussed later. A perception node subscribes to the image topic, converts each message to an OpenCV array, processes it, and publishes its results.</p>
+<p>The following node is the minimal skeleton every perception node in this book extends. It subscribes to an image topic, converts the message, and calls a processing function.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> rclpy</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> rclpy.node <span class="im">import</span> Node</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sensor_msgs.msg <span class="im">import</span> Image</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cv_bridge <span class="im">import</span> CvBridge</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> cv2</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> VisionNode(Node):</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>):</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>        <span class="bu">super</span>().<span class="fu">__init__</span>(<span class="st">"vision_node"</span>)</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.bridge <span class="op">=</span> CvBridge()</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.sub <span class="op">=</span> <span class="va">self</span>.create_subscription(</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>            Image, <span class="st">"/camera/image_raw"</span>, <span class="va">self</span>.on_image, <span class="dv">10</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> on_image(<span class="va">self</span>, msg: Image):</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Convert the ROS 2 image into an OpenCV BGR array.</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>        frame <span class="op">=</span> <span class="va">self</span>.bridge.imgmsg_to_cv2(msg, desired_encoding<span class="op">=</span><span class="st">"bgr8"</span>)</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.process(frame)</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> process(<span class="va">self</span>, frame):</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Overridden by concrete perception nodes.</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>        <span class="cf">pass</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main():</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>    rclpy.init()</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>    rclpy.spin(VisionNode())</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>    rclpy.shutdown()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Publishing a processed image back onto a topic — invaluable for debugging, since it can be viewed live in RViz or <code>rqt_image_view</code> — reverses the conversion with <code>self.bridge.cv2_to_imgmsg(result, encoding="bgr8")</code>.</p>
+</section>
+<section id="core-operations" class="level2" data-number="7.4">
+<h2 data-number="7.4" class="anchored" data-anchor-id="core-operations"><span class="header-section-number">7.4</span> Core operations</h2>
+<p>Classical perception is built by composing a small set of operations. Each takes an image and produces either a transformed image or a compact geometric description. We introduce them in the order they typically appear in a pipeline.</p>
+<section id="filtering" class="level3" data-number="7.4.1">
+<h3 data-number="7.4.1" class="anchored" data-anchor-id="filtering"><span class="header-section-number">7.4.1</span> Filtering</h3>
+<p>Raw camera images contain <em>noise</em> — small random variations in pixel value from sensor and lighting effects — that disrupts later operations. <strong>Filtering</strong> (or <em>smoothing</em>) suppresses noise by replacing each pixel with a weighted combination of its neighbours. A <strong>Gaussian blur</strong> weights nearby pixels by a Gaussian centred on the pixel, which removes high-frequency noise while preserving broad structure:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>blurred <span class="op">=</span> cv2.GaussianBlur(frame, (<span class="dv">5</span>, <span class="dv">5</span>), <span class="dv">0</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The trade-off is intrinsic: stronger smoothing removes more noise but also blurs genuine detail, such as edges. The kernel size — here <span class="math inline">\(5 \times 5\)</span> — sets that balance.</p>
+</section>
+<section id="thresholding" class="level3" data-number="7.4.2">
+<h3 data-number="7.4.2" class="anchored" data-anchor-id="thresholding"><span class="header-section-number">7.4.2</span> Thresholding</h3>
+<p><strong>Thresholding</strong> converts a grayscale image into a <strong>binary</strong> image (each pixel either 0 or 255) by comparing every pixel to a cutoff. It is the simplest form of segmentation: separating pixels of interest (“foreground”) from the rest (“background”).</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>gray <span class="op">=</span> cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>_, binary <span class="op">=</span> cv2.threshold(gray, <span class="dv">127</span>, <span class="dv">255</span>, cv2.THRESH_BINARY)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>A single global cutoff fails when lighting varies across the image, a common situation for a moving robot. <em>Adaptive</em> thresholding, which computes a local cutoff for each region, and Otsu’s method, which chooses the cutoff automatically from the image’s intensity histogram, address this and are preferred in practice.</p>
+</section>
+<section id="colour-segmentation" class="level3" data-number="7.4.3">
+<h3 data-number="7.4.3" class="anchored" data-anchor-id="colour-segmentation"><span class="header-section-number">7.4.3</span> Colour segmentation</h3>
+<p>For coloured targets, thresholding is generalized to a <em>range</em> in HSV space. The operation keeps only pixels whose hue, saturation, and value all fall within specified bounds, producing a binary <strong>mask</strong> of the target colour.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>hsv <span class="op">=</span> cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>lower <span class="op">=</span> (<span class="dv">35</span>, <span class="dv">80</span>, <span class="dv">80</span>)     <span class="co"># lower (H, S, V) bound for green</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>upper <span class="op">=</span> (<span class="dv">85</span>, <span class="dv">255</span>, <span class="dv">255</span>)   <span class="co"># upper bound</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>mask <span class="op">=</span> cv2.inRange(hsv, lower, upper)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>This four-line operation is the workhorse of classical robot vision and the core of this chapter’s project. Choosing the bounds is the entire design problem: too narrow and the target is lost under lighting change; too wide and unrelated objects leak into the mask.</p>
+</section>
+<section id="edge-detection" class="level3" data-number="7.4.4">
+<h3 data-number="7.4.4" class="anchored" data-anchor-id="edge-detection"><span class="header-section-number">7.4.4</span> Edge detection</h3>
+<p>An <strong>edge</strong> is a location of rapid change in image intensity, which usually corresponds to a meaningful boundary — the outline of an object, the edge of a floor. The <strong>Canny edge detector</strong> is the standard algorithm; it locates strong intensity gradients and links them into thin, connected edges.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>edges <span class="op">=</span> cv2.Canny(gray, threshold1<span class="op">=</span><span class="dv">50</span>, threshold2<span class="op">=</span><span class="dv">150</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Edges reduce a dense image to a sparse sketch of its boundaries, a far more compact input for shape analysis.</p>
+</section>
+<section id="contours" class="level3" data-number="7.4.5">
+<h3 data-number="7.4.5" class="anchored" data-anchor-id="contours"><span class="header-section-number">7.4.5</span> Contours</h3>
+<p>A <strong>contour</strong> is a curve joining continuous points along the boundary of a connected region in a binary image. Contour extraction converts a mask or an edge image into a list of closed shapes, each described by its boundary points. From a contour one computes geometric properties directly usable by robot behaviour: area, centroid, bounding box, and shape.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>contours, _ <span class="op">=</span> cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> contours:</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    largest <span class="op">=</span> <span class="bu">max</span>(contours, key<span class="op">=</span>cv2.contourArea)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    M <span class="op">=</span> cv2.moments(largest)</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    cx <span class="op">=</span> <span class="bu">int</span>(M[<span class="st">"m10"</span>] <span class="op">/</span> M[<span class="st">"m00"</span>])   <span class="co"># centroid x, in pixels</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    cy <span class="op">=</span> <span class="bu">int</span>(M[<span class="st">"m01"</span>] <span class="op">/</span> M[<span class="st">"m00"</span>])   <span class="co"># centroid y, in pixels</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The centroid <span class="math inline">\((c_x, c_y)\)</span> of the largest coloured region is exactly the quantity the line and colour followers use to steer: a compact, actionable fact distilled from nearly a million raw numbers.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Operation</th>
+<th>Input</th>
+<th>Output</th>
+<th>Typical role</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Filtering</td>
+<td>Image</td>
+<td>Smoothed image</td>
+<td>Suppress noise before analysis</td>
+</tr>
+<tr class="even">
+<td>Thresholding</td>
+<td>Grayscale image</td>
+<td>Binary image</td>
+<td>Foreground/background split</td>
+</tr>
+<tr class="odd">
+<td>Colour segmentation</td>
+<td>HSV image</td>
+<td>Binary mask</td>
+<td>Isolate a coloured target</td>
+</tr>
+<tr class="even">
+<td>Edge detection</td>
+<td>Grayscale image</td>
+<td>Edge image</td>
+<td>Find boundaries</td>
+</tr>
+<tr class="odd">
+<td>Contours</td>
+<td>Binary image</td>
+<td>List of shapes</td>
+<td>Extract geometry (centroid, area)</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="camera-calibration" class="level2" data-number="7.5">
+<h2 data-number="7.5" class="anchored" data-anchor-id="camera-calibration"><span class="header-section-number">7.5</span> Camera calibration</h2>
+<p>Everything above treats the image as an abstract grid of pixels. The moment a robot must reason about <em>where</em> something is in the physical world — its direction, its size, its distance — the geometry of the camera itself becomes essential, and that geometry must be measured. This measurement is <strong>camera calibration</strong>.</p>
+<p>A camera projects the three-dimensional world onto a two-dimensional image through a lens and sensor. The idealized version of this projection is the <strong>pinhole model</strong>, governed by the <em>intrinsic parameters</em>: the focal lengths <span class="math inline">\(f_x\)</span> and <span class="math inline">\(f_y\)</span> (in pixels) and the <em>principal point</em> <span class="math inline">\((c_x, c_y)\)</span>, the pixel where the optical axis meets the sensor. These are collected in the <strong>intrinsic matrix</strong></p>
+<p><span class="math display">\[
+K = \begin{bmatrix} f_x &amp; 0 &amp; c_x \\ 0 &amp; f_y &amp; c_y \\ 0 &amp; 0 &amp; 1 \end{bmatrix}.
+\]</span></p>
+<p>A point <span class="math inline">\((X, Y, Z)\)</span> in the camera’s frame projects to pixel coordinates <span class="math inline">\((u, v)\)</span> by</p>
+<p><span class="math display">\[
+\begin{bmatrix} u \\ v \\ 1 \end{bmatrix} \sim
+K \begin{bmatrix} X / Z \\ Y / Z \\ 1 \end{bmatrix}.
+\]</span></p>
+<p>Real lenses depart from the pinhole ideal, most visibly through <strong>distortion</strong> — the bending of straight lines toward or away from the image centre, especially with wide-angle lenses. Distortion is described by a small set of coefficients that a calibration procedure also recovers, allowing the image to be <em>undistorted</em> so that straight lines in the world appear straight in the image.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>Camera calibration</strong> is the procedure of estimating a camera’s intrinsic parameters and distortion coefficients, typically by capturing many views of a known pattern such as a checkerboard and solving for the parameters that best explain the observed projections.</p>
+</div>
+</div>
+<div class="callout callout-style-default callout-important callout-titled" title="Why geometric perception requires calibration">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Important</span>Why geometric perception requires calibration
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Without <span class="math inline">\(K\)</span>, a pixel gives only a <em>direction</em> through an unknown scale, and even that direction is corrupted by distortion. With <span class="math inline">\(K\)</span>, a pixel corresponds to a precise ray from the camera centre, and the apparent size of a known object constrains its distance. Calibration is therefore the prerequisite for every geometric claim a camera makes — it is what turns a picture into a measurement. The 3D localization of detections in <a href="08-deep-learning-object-detection.html" class="quarto-xref"><span>Chapter 8</span></a> and the visual components of SLAM in <a href="10-localization-mapping-slam.html" class="quarto-xref"><span>Chapter 10</span></a> both depend on it.</p>
+</div>
+</div>
+<p>In ROS 2 the calibration parameters travel on the <code>camera_info</code> topic alongside the image, and standard tools (<code>camera_calibration</code>) produce them from a checkerboard. In simulation the parameters are known exactly from the camera model, which makes the simulator an ideal place to study the effect of calibration in isolation, as this chapter’s third exercise does.</p>
+</section>
+<section id="the-perception-pipeline-pattern" class="level2" data-number="7.6">
+<h2 data-number="7.6" class="anchored" data-anchor-id="the-perception-pipeline-pattern"><span class="header-section-number">7.6</span> The perception pipeline pattern</h2>
+<p>The operations above are rarely used alone. They are composed into a <strong>perception pipeline</strong> — a fixed sequence of stages that a robot runs on every frame. Recognizing this pattern is more valuable than memorizing any single operation, because it recurs unchanged, from the colour follower here to the neural detectors of the next chapter. <a href="#fig-perception-pipeline" class="quarto-xref">Figure&nbsp;<span>7.1</span></a> shows this flow.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div id="fig-perception-pipeline" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-perception-pipeline-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div>
+<pre class="mermaid mermaid-js" data-label="fig-perception-pipeline">%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '15px'}, 'flowchart': {'curve': 'linear', 'nodeSpacing': 32, 'rankSpacing': 42, 'diagramPadding': 8, 'padding': 10, 'useMaxWidth': true}}}%%
+flowchart LR
+  C["Camera&lt;br/&gt;image"]:::sense --&gt; P["Preprocess"]:::think
+  P --&gt; D["Detect"]:::think
+  D --&gt; R["Publish&lt;br/&gt;result"]:::decide
+  R --&gt; B["Robot&lt;br/&gt;behaviour"]:::act
+  classDef sense fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20,stroke-width:2px;
+  classDef think fill:#E3F2FD,stroke:#1565C0,color:#0D47A1,stroke-width:2px;
+  classDef decide fill:#FFF8E1,stroke:#F9A825,color:#E65100,stroke-width:2px;
+  classDef act fill:#FFE0B2,stroke:#EF6C00,color:#E65100,stroke-width:2px;
+</pre>
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-perception-pipeline-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;7.1: The perception pipeline transforms a raw camera image into a result the robot can act upon.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<ol type="1">
+<li><strong>Sense.</strong> Acquire a frame from the camera topic and convert it to an OpenCV array.</li>
+<li><strong>Preprocess.</strong> Condition the image for analysis: convert colour space, smooth to suppress noise, and if calibrated, undistort.</li>
+<li><strong>Detect.</strong> Apply the operation that extracts the quantity of interest — a colour mask and its largest contour, an edge map, a set of features.</li>
+<li><strong>Publish.</strong> Emit the result as a ROS 2 message in physically meaningful terms — a target’s pixel or angular offset, a detected boundary — decoupled from the raw image.</li>
+<li><strong>Behaviour.</strong> A downstream node consumes the published result and issues commands, closing the sense–think–act loop.</li>
+</ol>
+<p>The value of this decomposition is <em>separation of concerns</em>. The perception node knows nothing about steering; the behaviour node knows nothing about pixels. Each can be developed, tested, and replaced independently — the reactive behaviours of <a href="12-reflexes-state-machines.html" class="quarto-xref"><span>Chapter 12</span></a> plug directly into the output of a pipeline built this way.</p>
+</section>
+<section id="hands-on-project-colourline-follower" class="level2" data-number="7.7">
+<h2 data-number="7.7" class="anchored" data-anchor-id="hands-on-project-colourline-follower"><span class="header-section-number">7.7</span> Hands-on project: colour/line follower</h2>
+<p>The objective is to make the simulated differential-drive robot follow a target using only its camera, implemented as a two-node perception pipeline. Companion code and launch files are in <code>code/ch07-cv/</code>.</p>
+<p><strong>Perception node.</strong> Subscribe to <code>/camera/image_raw</code>. On each frame, convert to HSV, build a colour mask with <code>cv2.inRange</code>, extract the largest contour, and compute its centroid. Publish the <em>horizontal error</em> — the signed offset of the centroid from the image centre, normalized to <span class="math inline">\([-1, 1]\)</span> — on a topic such as <code>/target/x_error</code>. Publish a debug image with the contour and centroid drawn, for inspection in RViz. If no contour is found, publish a sentinel value indicating “target lost.”</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> process(<span class="va">self</span>, frame):</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    hsv <span class="op">=</span> cv2.cvtColor(cv2.GaussianBlur(frame, (<span class="dv">5</span>, <span class="dv">5</span>), <span class="dv">0</span>), cv2.COLOR_BGR2HSV)</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>    mask <span class="op">=</span> cv2.inRange(hsv, <span class="va">self</span>.lower, <span class="va">self</span>.upper)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    contours, _ <span class="op">=</span> cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    msg <span class="op">=</span> Float32()</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> contours:</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>        largest <span class="op">=</span> <span class="bu">max</span>(contours, key<span class="op">=</span>cv2.contourArea)</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>        M <span class="op">=</span> cv2.moments(largest)</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> M[<span class="st">"m00"</span>] <span class="op">&gt;</span> <span class="dv">0</span>:</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>            cx <span class="op">=</span> M[<span class="st">"m10"</span>] <span class="op">/</span> M[<span class="st">"m00"</span>]</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>            width <span class="op">=</span> frame.shape[<span class="dv">1</span>]</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>            msg.data <span class="op">=</span> <span class="bu">float</span>((cx <span class="op">-</span> width <span class="op">/</span> <span class="dv">2</span>) <span class="op">/</span> (width <span class="op">/</span> <span class="dv">2</span>))  <span class="co"># error in [-1, 1]</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>        msg.data <span class="op">=</span> <span class="fl">2.0</span>  <span class="co"># sentinel: target lost</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>    <span class="va">self</span>.error_pub.publish(msg)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Behaviour node.</strong> Subscribe to <code>/target/x_error</code> and publish velocity commands on <code>/cmd_vel</code> as a <code>geometry_msgs/msg/Twist</code>. Drive forward at a constant modest speed while steering to reduce the error: a proportional controller, angular velocity <span class="math inline">\(\omega = -k\,e\)</span>, suffices, where <span class="math inline">\(e\)</span> is the horizontal error and <span class="math inline">\(k\)</span> a gain. On the “lost” sentinel, stop or rotate to search. Tuning <span class="math inline">\(k\)</span> to keep the target centred without oscillation is the crux of the exercise.</p>
+<p>The <em>line follower</em> is the same pipeline with two adjustments: crop to the lower portion of the frame, where the line nearest the robot appears, and threshold for the line’s colour. The centroid of the line pixels gives the same horizontal error, and the identical behaviour node steers along it.</p>
+</section>
+<section id="exercises" class="level2" data-number="7.8">
+<h2 data-number="7.8" class="anchored" data-anchor-id="exercises"><span class="header-section-number">7.8</span> Exercises</h2>
+<ol type="1">
+<li>⭐ Tune an HSV colour detector for a target of your choice in the simulator. Report the lower and upper bounds you selected and explain how you arrived at each, particularly the hue and saturation limits.</li>
+<li>⭐⭐ Make the detector robust to changing light. Vary the simulated illumination and adjust the pipeline — for example by relaxing the value bounds or adding a morphological opening to remove speckle — so that the target is tracked reliably across the range. Explain why HSV bounds tolerate this variation better than RGB bounds would.</li>
+<li>⭐⭐⭐ Calibrate a simulated camera and measure the improvement. Introduce lens distortion in the camera model, calibrate to recover the intrinsics and distortion coefficients, and undistort the feed. Quantify the effect by measuring how straight a known straight edge appears before and after undistortion, and discuss which perception tasks the correction most affects.</li>
+</ol>
+</section>
+<section id="summary" class="level2" data-number="7.9">
+<h2 data-number="7.9" class="anchored" data-anchor-id="summary"><span class="header-section-number">7.9</span> Summary</h2>
+<p>A digital image is a grid of pixels encoding light as numbers whose meaning is implicit and must be recovered by processing. The choice of colour space is central: HSV separates colour from brightness and so underlies almost all classical colour detection, whereas RGB entangles the two. In ROS 2, images travel as <code>sensor_msgs/msg/Image</code> and cross into OpenCV through <code>cv_bridge</code>, following the <code>image_raw</code> and <code>camera_info</code> topic conventions. A small set of composable operations — filtering, thresholding, colour segmentation, edge detection, and contour extraction — distills the image into compact geometric facts such as a target’s centroid. Camera calibration recovers the intrinsic and distortion parameters that convert pixels into physical directions and distances, and is the prerequisite for any geometric perception. Assembling these pieces into the sense–preprocess–detect–publish–behaviour pipeline yields a modular perception system, of which the colour and line followers are the first concrete instances.</p>
+<p><strong>Key terms:</strong> pixel, channel, colour space, RGB/BGR, HSV, OpenCV, cv_bridge, filtering, thresholding, colour segmentation, mask, edge detection, contour, centroid, camera calibration, intrinsic matrix, distortion, perception pipeline.</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../chapters/06-describing-simulating-robots.html" class="pagination-link" aria-label="Describing and Simulating a Robot">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Describing and Simulating a Robot</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../chapters/08-deep-learning-object-detection.html" class="pagination-link" aria-label="Deep Learning for Perception: Object Detection">
+        <span class="nav-page-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Deep Learning for Perception: Object Detection</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/your-username/book/edit/main/chapters/07-computer-vision.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/your-username/book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>

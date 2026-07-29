@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.38">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>13&nbsp; Behaviour Trees and Task Planning – Building Intelligent Robots</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../chapters/14-machine-learning-foundations.html" rel="next">
+<link href="../chapters/12-reflexes-state-machines.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-67d0cd22cf25cf1028e4887fff0a232d.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+
+
+<link rel="stylesheet" href="../styles.css">
+</head>
+
+<body class="nav-sidebar docked quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/12-reflexes-state-machines.html">Part V — Decision-Making: The Robot’s Brain</a></li><li class="breadcrumb-item"><a href="../chapters/13-behavior-trees-planning.html"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Behaviour Trees and Task Planning</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Building Intelligent Robots</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/your-username/book" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <div class="dropdown">
+      <a href="" title="Download" id="quarto-navigation-tool-dropdown-0" class="quarto-navigation-tool dropdown-toggle px-1" data-bs-toggle="dropdown" aria-expanded="false" role="link" aria-label="Download"><i class="bi bi-download"></i></a>
+      <ul class="dropdown-menu" aria-labelledby="quarto-navigation-tool-dropdown-0">
+          <li>
+            <a class="dropdown-item sidebar-tools-main-item" href="../Building-Intelligent-Robots.pdf">
+              <i class="bi bi-file-pdf pe-1"></i>
+            Download PDF
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item sidebar-tools-main-item" href="../Building-Intelligent-Robots.epub">
+              <i class="bi bi-journal pe-1"></i>
+            Download ePub
+            </a>
+          </li>
+      </ul>
+    </div>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part I — Foundations</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/01-what-is-a-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">What Is a Robot, Really?</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/02-anatomy-of-a-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Anatomy of a Robot: Sensors, Actuators, and Compute</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/03-the-math-you-need.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">The Math You Actually Need</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part II — ROS 2: The Robot’s Nervous System</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/04-getting-started-ros2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Getting Started with ROS 2</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/05-nodes-topics-services-actions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Nodes, Topics, Services, and Actions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/06-describing-simulating-robots.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Describing and Simulating a Robot</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part III — Perception: Giving Robots Senses</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/07-computer-vision.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Computer Vision for Robots</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/08-deep-learning-object-detection.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Deep Learning for Perception: Object Detection</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/09-sensor-fusion-state-estimation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Sensor Fusion and State Estimation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part IV — Navigation: Moving with Purpose</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/10-localization-mapping-slam.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Localization and Mapping (SLAM)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/11-autonomous-navigation-nav2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Autonomous Navigation with Nav2</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part V — Decision-Making: The Robot’s Brain</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/12-reflexes-state-machines.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">From Reflexes to State Machines</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/13-behavior-trees-planning.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Behaviour Trees and Task Planning</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part VI — Learning: Robots That Improve</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/14-machine-learning-foundations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Machine Learning Foundations for Robotics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/15-reinforcement-learning-control.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Reinforcement Learning for Robot Control</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part VII — The Frontier: Modern AI-Powered Robots</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-7" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/16-language-llm-vlm-agents.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Language and Robots: LLM &amp; VLM Agents</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/17-capstone-intelligent-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Capstone: Build a Complete Intelligent Robot</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="false">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-8" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/a-setup-troubleshooting.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Environment Setup &amp; Troubleshooting</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/b-python-linux-refresher.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Python &amp; Linux Refresher</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/c-math-reference.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Math Reference</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/d-sim-to-real-hardware.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">From Simulation to Real Hardware</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/e-where-to-go-next.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Where to Go Next</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#introduction" id="toc-introduction" class="nav-link active" data-scroll-target="#introduction"><span class="header-section-number">13.1</span> Introduction</a></li>
+  <li><a href="#why-behaviour-trees" id="toc-why-behaviour-trees" class="nav-link" data-scroll-target="#why-behaviour-trees"><span class="header-section-number">13.2</span> Why behaviour trees</a></li>
+  <li><a href="#behaviour-tree-structure" id="toc-behaviour-tree-structure" class="nav-link" data-scroll-target="#behaviour-tree-structure"><span class="header-section-number">13.3</span> Behaviour tree structure</a></li>
+  <li><a href="#behaviour-trees-in-ros-2" id="toc-behaviour-trees-in-ros-2" class="nav-link" data-scroll-target="#behaviour-trees-in-ros-2"><span class="header-section-number">13.4</span> Behaviour trees in ROS 2</a></li>
+  <li><a href="#task-planning" id="toc-task-planning" class="nav-link" data-scroll-target="#task-planning"><span class="header-section-number">13.5</span> Task planning</a></li>
+  <li><a href="#hands-on-project-a-fetch-behaviour-tree" id="toc-hands-on-project-a-fetch-behaviour-tree" class="nav-link" data-scroll-target="#hands-on-project-a-fetch-behaviour-tree"><span class="header-section-number">13.6</span> Hands-on project: a “fetch” behaviour tree</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">13.7</span> Exercises</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">13.8</span> Summary</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/your-username/book/edit/main/chapters/13-behavior-trees-planning.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/your-username/book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/12-reflexes-state-machines.html">Part V — Decision-Making: The Robot’s Brain</a></li><li class="breadcrumb-item"><a href="../chapters/13-behavior-trees-planning.html"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Behaviour Trees and Task Planning</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-bt" class="quarto-section-identifier"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Behaviour Trees and Task Planning</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-tip callout-titled" title="Learning objectives">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Learning objectives
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>By the end of this chapter you will be able to:</p>
+<ul>
+<li>Explain why behaviour trees address the scaling problems of finite state machines through modularity, reusability, and reactivity.</li>
+<li>Read and build behaviour trees from their core node types and describe the tick semantics that drive them.</li>
+<li>Describe how Nav2 uses a behaviour tree to structure navigation (<a href="11-autonomous-navigation-nav2.html" class="quarto-xref"><span>Chapter 11</span></a>).</li>
+<li>Explain the elements of symbolic task planning — states, goals, and actions — and how a planner produces goal-directed behaviour.</li>
+</ul>
+</div>
+</div>
+<section id="introduction" class="level2" data-number="13.1">
+<h2 data-number="13.1" class="anchored" data-anchor-id="introduction"><span class="header-section-number">13.1</span> Introduction</h2>
+<p>The previous chapter ended with a problem rather than a solution. The finite state machine is the natural first model of robot behaviour, but it scales poorly: transitions proliferate quadratically, cross-cutting concerns force states to multiply, and individual pieces of logic cannot be reused without rewiring the web of transitions that connects them. These are not defects of a particular machine but of the model itself, and by the late 2000s they had become acute enough — first in the video-game industry, then in robotics — to drive the adoption of an alternative: the <strong>behaviour tree</strong>.</p>
+<p>This chapter presents behaviour trees as the disciplined answer to state explosion. We begin by identifying precisely which properties a behaviour tree has that a finite state machine lacks, because those properties are the entire reason for the switch. We then develop the structure of a behaviour tree — its node types and the <em>tick</em> mechanism that executes it — in enough detail to read and write one. We connect this to Nav2 (<a href="11-autonomous-navigation-nav2.html" class="quarto-xref"><span>Chapter 11</span></a>), which is itself organized as a behaviour tree, so that the abstraction becomes concrete in a system you have already used. Finally, we step up one more level of abstraction to <strong>symbolic task planning</strong>, which does not merely execute a pre-authored behaviour but <em>constructs</em> a sequence of actions to achieve a goal — and we note the forward connection to <a href="16-language-llm-vlm-agents.html" class="quarto-xref"><span>Chapter 16</span></a>, where large language models act as planners of exactly this kind.</p>
+</section>
+<section id="why-behaviour-trees" class="level2" data-number="13.2">
+<h2 data-number="13.2" class="anchored" data-anchor-id="why-behaviour-trees"><span class="header-section-number">13.2</span> Why behaviour trees</h2>
+<p>A behaviour tree encodes behaviour as a tree of nodes that is <em>executed</em> rather than a graph of states that is <em>traversed</em>. This structural change sounds modest but it resolves each of the finite state machine’s difficulties directly.</p>
+<p>The decisive difference concerns how control flows. In a finite state machine, control resides <em>in the states</em>: after entering a state, the machine stays there until an outgoing transition fires, and each state must know the names of the states it can transition to. Logic is therefore entangled — a state cannot be understood or reused in isolation because it is defined partly by its connections to other specific states. In a behaviour tree, control resides <em>in the structure of the tree</em>: a node does not know what runs before or after it, only whether its own work succeeded or failed. It reports that outcome to its parent, and the parent’s <em>type</em> determines what happens next. This one property — that a node communicates with its parent solely through a success or failure result — is what yields the three advantages behaviour trees are prized for.</p>
+<p><strong>Modularity.</strong> Because a node knows nothing of its siblings or its position in the tree, any node — or any whole subtree — is a self-contained unit. It can be understood, tested, and reasoned about entirely on its own. There is no equivalent of the finite state machine’s outgoing transitions to trace.</p>
+<p><strong>Reusability.</strong> A self-contained subtree can be lifted out and dropped into another tree, or into another part of the same tree, without modification. A “navigate to a pose” subtree written for one behaviour is reused verbatim in every behaviour that needs to navigate. In a finite state machine the same logic would have to be re-created and re-wired at each site of use.</p>
+<p><strong>Reactivity.</strong> As we will see, a behaviour tree is not entered once and left to run; it is re-evaluated in its entirety many times per second, from the root down. This means the tree continuously re-checks its conditions and can abandon a running action the instant a higher-priority condition changes — reactivity that a finite state machine achieves only by adding explicit transitions out of every affected state. The behaviour tree gets it structurally, for free.</p>
+<div class="callout callout-style-default callout-important callout-titled" title="Why this matters">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Important</span>Why this matters
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The cross-cutting low-battery requirement that forced a finite state machine to sprout transitions out of every state (as in <a href="12-reflexes-state-machines.html" class="quarto-xref"><span>Chapter 12</span></a>) is handled in a behaviour tree by a <em>single</em> node placed high in the tree. Because the tree is re-evaluated from the root on every tick, that one node is re-checked continuously and pre-empts everything below it whenever the battery is low — no transition from each state required. The property that cost the finite state machine a combinatorial explosion costs the behaviour tree one node.</p>
+</div>
+</div>
+</section>
+<section id="behaviour-tree-structure" class="level2" data-number="13.3">
+<h2 data-number="13.3" class="anchored" data-anchor-id="behaviour-tree-structure"><span class="header-section-number">13.3</span> Behaviour tree structure</h2>
+<p>A behaviour tree is executed by a signal called a <strong>tick</strong>, generated at a fixed frequency and injected at the root. The tick propagates <em>down</em> the tree according to the rules of each node it reaches, and every node it touches returns one of exactly three statuses to its parent:</p>
+<ul>
+<li><strong><code>SUCCESS</code></strong> — the node achieved its objective.</li>
+<li><strong><code>FAILURE</code></strong> — the node could not achieve its objective.</li>
+<li><strong><code>RUNNING</code></strong> — the node needs more time; it has neither succeeded nor failed yet.</li>
+</ul>
+<p>The <code>RUNNING</code> status is what makes behaviour trees suitable for robotics, where actions such as navigating take many ticks to complete. A node that returns <code>RUNNING</code> reports that it is still working, and it will be ticked again on the next cycle to continue. Nodes fall into two broad kinds: <strong>control-flow nodes</strong> (the internal nodes, which have children and decide how ticks flow to them) and <strong>leaf nodes</strong> (which do the actual work of sensing and acting). The power of the model comes from a very small vocabulary of node types.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The core behaviour tree node types are:</p>
+<ul>
+<li><strong>Sequence</strong> — ticks its children left to right; returns <code>FAILURE</code> as soon as one child fails, <code>RUNNING</code> while a child is running, and <code>SUCCESS</code> only if <em>all</em> children succeed. It expresses <strong>“do all of these, in order.”</strong> It is the logical <em>and</em>.</li>
+<li><strong>Fallback</strong> (also called <strong>selector</strong>) — ticks its children left to right; returns <code>SUCCESS</code> as soon as one child succeeds, <code>RUNNING</code> while a child is running, and <code>FAILURE</code> only if <em>all</em> children fail. It expresses <strong>“try these in order until one works.”</strong> It is the logical <em>or</em>, and the basis of recovery behaviour.</li>
+<li><strong>Decorator</strong> — has a single child and modifies its result or its ticking: for example <em>Inverter</em> (swap success and failure), <em>Retry</em> (re-tick a failed child up to <em>n</em> times), or <em>RepeatUntilSuccess</em>.</li>
+<li><strong>Condition</strong> — a leaf that checks something and returns <code>SUCCESS</code> or <code>FAILURE</code> immediately, never <code>RUNNING</code> (e.g.&nbsp;“is an object detected?”).</li>
+<li><strong>Action</strong> — a leaf that does something, possibly over many ticks, returning <code>RUNNING</code> until it completes (e.g.&nbsp;“navigate to pose”).</li>
+</ul>
+</div>
+</div>
+<p>The two composite nodes — sequence and fallback — are the workhorses, and together with conditions and actions they express a remarkable range of behaviour. The idiom that recurs most often pairs them: a fallback whose first child is a condition and whose second child is the action that <em>establishes</em> that condition. Read aloud, such a subtree says “if this is already true, do nothing (succeed); otherwise, make it true.” For instance, a fallback of the condition <code>object_in_gripper?</code> and the action <code>pick_up_object</code> means “ensure the object is held.” This “condition-or-action” pattern is to behaviour trees what the transition table is to finite state machines: the small reusable shape from which larger behaviour is assembled.</p>
+<p>Behaviour trees are conventionally written as diagrams, but they also have a compact textual form. The library that dominates ROS 2, <code>BehaviorTree.CPP</code>, uses an XML notation; a subtree that repeatedly patrols only while the battery is healthy reads:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode xml code-with-copy"><code class="sourceCode xml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>&lt;<span class="kw">BehaviorTree</span>&gt;</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  &lt;<span class="kw">Sequence</span>&gt;</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    &lt;<span class="kw">Fallback</span>&gt;</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>      &lt;<span class="kw">BatteryLow</span>/&gt;            <span class="co">&lt;!-- condition: true (SUCCESS) if battery is low --&gt;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>      &lt;<span class="kw">Inverter</span>&gt;               <span class="co">&lt;!-- so the sequence proceeds only when NOT low --&gt;</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>        &lt;<span class="kw">AlwaysSuccess</span>/&gt;</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>      &lt;/<span class="kw">Inverter</span>&gt;</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    &lt;/<span class="kw">Fallback</span>&gt;</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    &lt;<span class="kw">Patrol</span> <span class="ot">waypoints=</span><span class="st">"{route}"</span>/&gt;   <span class="co">&lt;!-- action: RUNNING until the route is done --&gt;</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>  &lt;/<span class="kw">Sequence</span>&gt;</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>&lt;/<span class="kw">BehaviorTree</span>&gt;</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>For prototyping in Python, the <code>py_trees</code> library expresses the same ideas programmatically, which is convenient for learning because the tree is built from ordinary objects. A minimal “ensure the object is held” behaviour is a fallback with two leaves:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> py_trees</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>root <span class="op">=</span> py_trees.composites.Selector(name<span class="op">=</span><span class="st">"EnsureHeld"</span>, memory<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>root.add_children([</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    CheckGripperFull(name<span class="op">=</span><span class="st">"object_in_gripper?"</span>),   <span class="co"># Condition leaf</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    PickUpObject(name<span class="op">=</span><span class="st">"pick_up_object"</span>),            <span class="co"># Action leaf</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>])</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>tree <span class="op">=</span> py_trees.trees.BehaviourTree(root)</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="co"># The decision loop: tick the whole tree at a fixed rate.</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> rclpy.ok():</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    tree.tick()          <span class="co"># one tick = one top-to-bottom evaluation</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    rate.sleep()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The <code>tick()</code> call is the entire execution model. Each call re-evaluates the tree from the root, so conditions are re-checked and running actions are resumed on every cycle. This is worth dwelling on: unlike a finite state machine, which sits in a state, a behaviour tree holds essentially no “current position.” It re-derives what to do from scratch each tick, which is exactly why it is inherently reactive and why a high-priority condition placed near the root pre-empts everything beneath it automatically.</p>
+</section>
+<section id="behaviour-trees-in-ros-2" class="level2" data-number="13.4">
+<h2 data-number="13.4" class="anchored" data-anchor-id="behaviour-trees-in-ros-2"><span class="header-section-number">13.4</span> Behaviour trees in ROS 2</h2>
+<p>The clearest evidence that behaviour trees have become the standard structure for robot behaviour is that Nav2 — the navigation stack of <a href="11-autonomous-navigation-nav2.html" class="quarto-xref"><span>Chapter 11</span></a> — is built around one. Earlier we described Nav2 abstractly as a hybrid architecture with a global planner and a local controller; the component that <em>coordinates</em> those pieces, deciding when to plan, when to follow the path, and what to do when the robot gets stuck, is the <strong>behaviour tree navigator</strong>. It ticks a behaviour tree whose action leaves call the planner and controller servers over ROS 2 actions (<a href="05-nodes-topics-services-actions.html" class="quarto-xref"><span>Chapter 5</span></a>), and whose control flow encodes the navigation logic itself.</p>
+<p>This design is why Nav2’s recovery behaviour is so robust, and it is a direct illustration of the fallback idiom. The top of Nav2’s default tree is, in essence, a fallback: <em>try to navigate normally; if that fails, run a recovery.</em> The “navigate normally” branch is a sequence that computes a path and follows it; the recovery branch is another fallback that tries progressively more drastic remedies — clear the costmap, spin in place, back up, wait — until one restores the robot’s ability to proceed. Because the whole tree is re-ticked continuously, the robot returns to normal navigation the instant recovery succeeds, with no explicit transition to manage. Crucially, Nav2 lets you <em>swap in your own behaviour tree</em> by supplying a different XML file, so customizing high-level navigation logic requires editing a tree, not recompiling the stack. The recovery structure you will build in this chapter’s project is a scaled-down version of exactly this pattern.</p>
+</section>
+<section id="task-planning" class="level2" data-number="13.5">
+<h2 data-number="13.5" class="anchored" data-anchor-id="task-planning"><span class="header-section-number">13.5</span> Task planning</h2>
+<p>Everything so far assumes the behaviour was <em>authored</em> in advance: an engineer designed the tree, choosing which actions to run and in what order. This is appropriate when the set of tasks is known at design time, which covers a great many robots. But it has a ceiling. If a robot must achieve goals that its designer did not enumerate — “clear every cup from the table,” where the number and arrangement of cups is unknown until run time — then no fixed tree can encode the right sequence in advance. What is needed is the ability to <em>construct</em> a sequence of actions automatically from a description of the goal. This is the province of <strong>symbolic task planning</strong>, the branch of artificial intelligence concerned with deliberation over discrete actions.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>A <strong>task planning problem</strong> is specified by three elements:</p>
+<ul>
+<li>a <strong>state</strong>, a description of the world in terms of symbolic facts (for example, <code>robot_at(base)</code>, <code>holding(nothing)</code>, <code>cup_on(table)</code>);</li>
+<li>a <strong>goal</strong>, a partial state the robot is required to bring about (for example, <code>cup_on(shelf)</code>); and</li>
+<li>a set of <strong>actions</strong>, each defined by its <strong>preconditions</strong> (facts that must hold for it to be applicable) and its <strong>effects</strong> (the facts it makes true or false).</li>
+</ul>
+<p>A <strong>plan</strong> is a sequence of actions that transforms the initial state into one satisfying the goal.</p>
+</div>
+</div>
+<p>Given such a specification, a <strong>planner</strong> searches the space of action sequences for one whose cumulative effects satisfy the goal — reasoning, in effect, about the <em>consequences</em> of actions before any is taken. This is deliberation in the fullest sense of <a href="12-reflexes-state-machines.html" class="quarto-xref"><span>Chapter 12</span></a>: the robot builds an internal model and plans over it. A single action might be described, in the widely used Planning Domain Definition Language (PDDL), like this:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode lisp code-with-copy"><code class="sourceCode commonlisp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>(:action pick-up</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  :parameters (?obj ?loc)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  :precondition (<span class="kw">and</span> (robot-at ?loc) (object-at ?obj ?loc) (hand-empty))</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  :effect       (<span class="kw">and</span> (holding ?obj) (<span class="kw">not</span> (hand-empty)) (<span class="kw">not</span> (object-at ?obj ?loc))))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The planner is handed the initial facts, the goal, and the full action library, and it returns an ordered plan — say <code>[go(table), pick-up(cup, table), go(shelf), place(cup, shelf)]</code>. The strength of this approach is generality: the same action definitions solve any goal expressible in their vocabulary, including goals the designer never explicitly considered. Its historical weakness is that writing complete, correct symbolic models of a messy physical world by hand is difficult and brittle.</p>
+<p>Planning and behaviour trees are complementary rather than competing, and the most capable robot architectures combine them: a planner deliberates to produce the <em>order</em> of high-level subtasks, and each subtask is executed by a robust, reactive behaviour tree that handles the moment-to-moment uncertainty the plan glossed over. This is the familiar hybrid of <a href="12-reflexes-state-machines.html" class="quarto-xref"><span>Chapter 12</span></a> at the scale of whole tasks — deliberation on top, reactivity below.</p>
+<div class="callout callout-style-default callout-important callout-titled" title="Why this matters">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Important</span>Why this matters
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The hardest part of classical planning has always been <em>authoring the symbolic model</em> — translating a real goal and a real world into formal states, actions, preconditions, and effects. This is precisely the translation problem at which large language models excel. In <a href="16-language-llm-vlm-agents.html" class="quarto-xref"><span>Chapter 16</span></a> we will see an LLM act as a planner: given a natural-language goal and a description of the robot’s available actions, it emits an ordered sequence of those actions — often as a behaviour tree — turning the brittle, hand-built planner of classical AI into a far more flexible component. The action library you define in this chapter’s project is exactly what such a model would plan over.</p>
+</div>
+</div>
+</section>
+<section id="hands-on-project-a-fetch-behaviour-tree" class="level2" data-number="13.6">
+<h2 data-number="13.6" class="anchored" data-anchor-id="hands-on-project-a-fetch-behaviour-tree"><span class="header-section-number">13.6</span> Hands-on project: a “fetch” behaviour tree</h2>
+<p>This project expresses a complete fetch behaviour as a behaviour tree for the simulated differential-drive robot in Gazebo and RViz: the robot searches for a target object, detects it, navigates to it, picks it up (simulated by a gripper action or a simple attach), and returns it to a home location — with a recovery branch that handles the common failure of losing or never finding the object. The full package is in <code>code/ch13-bt/</code>; the specification below is what you build and verify.</p>
+<p>The top-level tree is a <strong>fallback</strong> with two children, encoding “accomplish the fetch, or recover”:</p>
+<ul>
+<li>The <strong>main branch</strong> is a <strong>sequence</strong> of five subtasks executed in order: <code>Search</code> → <code>Detect</code> → <code>Navigate</code> → <code>PickUp</code> → <code>Return</code>. Because a sequence fails as soon as any child fails, any breakdown in the fetch immediately propagates to the top-level fallback, which then ticks the recovery branch.</li>
+<li>The <strong>recovery branch</strong> is itself a <strong>fallback</strong> of progressively stronger remedies: first re-run a wider <code>Search</code> (spin and scan more of the room); if that still yields no detection, <code>ReturnToBase</code> and report failure to the operator. This mirrors Nav2’s layered recovery.</li>
+</ul>
+<p><a href="#fig-fetch-bt" class="quarto-xref">Figure&nbsp;<span>13.1</span></a> shows the tree.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div id="fig-fetch-bt" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-fetch-bt-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div>
+<pre class="mermaid mermaid-js" data-label="fig-fetch-bt">%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '18px'}, 'flowchart': {'curve': 'linear', 'nodeSpacing': 40, 'rankSpacing': 75, 'diagramPadding': 24, 'padding': 14, 'useMaxWidth': true}}}%%
+flowchart TD
+  ROOT["&lt;b&gt;?&lt;/b&gt; Fallback"]:::ctrl --&gt; SEQ["&amp;rarr; Sequence"]:::ctrl
+  ROOT --&gt; REC["&lt;b&gt;?&lt;/b&gt; Recovery"]:::decide
+  SEQ --&gt; S1["Search"]:::think
+  SEQ --&gt; S2["Detect"]:::think
+  SEQ --&gt; S3["Navigate"]:::think
+  SEQ --&gt; S4["Pick up"]:::think
+  SEQ --&gt; S5["Return"]:::think
+  REC --&gt; R1["Wider search"]:::think
+  REC --&gt; R2["Return to base"]:::decide
+  classDef think fill:#E3F2FD,stroke:#1565C0,color:#0D47A1,stroke-width:2px;
+  classDef decide fill:#FFF8E1,stroke:#F9A825,color:#E65100,stroke-width:2px;
+  classDef ctrl fill:#F3E5F5,stroke:#7B1FA2,color:#4A148C,stroke-width:2px;
+</pre>
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-fetch-bt-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;13.1: A behaviour tree for a fetch task: the top-level fallback runs the main sequence and triggers recovery on failure.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Implement the leaves as follows. <code>Search</code> is an <em>action</em> that rotates the robot and returns <code>RUNNING</code> until a detection appears (then <code>SUCCESS</code>) or a time budget expires (then <code>FAILURE</code>). <code>Detect</code> is a <em>condition</em> wrapping the object detector of Part III, returning <code>SUCCESS</code> when a detection exceeds the confidence guard. <code>Navigate</code> is an <em>action</em> that sends the detection’s pose to Nav2 (<a href="11-autonomous-navigation-nav2.html" class="quarto-xref"><span>Chapter 11</span></a>) and returns <code>RUNNING</code> until the navigation action completes. <code>PickUp</code> and <code>Return</code> follow the same <code>RUNNING</code>-until-done pattern. Build the tree in <code>py_trees</code>, tick it at a fixed rate from an rclpy node, and — as always — never block inside a leaf; return <code>RUNNING</code> and let the next tick resume the work.</p>
+<p>Two things to observe once it runs. First, compare this tree with the equivalent finite state machine you built in <a href="12-reflexes-state-machines.html" class="quarto-xref"><span>Chapter 12</span></a>: the recovery logic that would have required transitions out of several states here occupies a single, self-contained branch. Second, note that <code>Navigate</code> is a reusable subtree — it appears conceptually wherever the robot must move, and you can lift it into other behaviours unchanged. That reuse is the payoff the previous chapter was missing.</p>
+</section>
+<section id="exercises" class="level2" data-number="13.7">
+<h2 data-number="13.7" class="anchored" data-anchor-id="exercises"><span class="header-section-number">13.7</span> Exercises</h2>
+<ol type="1">
+<li>⭐ Refactor the patrol-and-react finite state machine from <a href="12-reflexes-state-machines.html" class="quarto-xref"><span>Chapter 12</span></a> into a behaviour tree. Map each state to a subtree and each transition to control flow, and note which transitions disappear entirely.</li>
+<li>⭐⭐ Add a second, higher-priority recovery to the fetch tree’s top-level fallback that returns the robot to base whenever the battery is low, and explain why this required editing only one place in the tree rather than every subtask.</li>
+<li>⭐⭐ Wrap the <code>Navigate</code> action in a <em>Retry</em> decorator so that a transient navigation failure is re-attempted up to three times before the branch reports failure. Describe how the tick semantics make this decorator work without any change to the <code>Navigate</code> leaf.</li>
+<li>⭐⭐⭐ Define a small symbolic action library (in PDDL or an equivalent structure) for the fetch domain, and write a simple forward-search planner that, given an initial state and a goal, produces the ordered subtask list the behaviour tree then executes. Discuss how <a href="16-language-llm-vlm-agents.html" class="quarto-xref"><span>Chapter 16</span></a> could replace your hand-written planner.</li>
+</ol>
+</section>
+<section id="summary" class="level2" data-number="13.8">
+<h2 data-number="13.8" class="anchored" data-anchor-id="summary"><span class="header-section-number">13.8</span> Summary</h2>
+<p>Behaviour trees answer the scaling problems of finite state machines by relocating control from the states into the structure of a tree. Because a node communicates with its parent only through a <code>SUCCESS</code>, <code>FAILURE</code>, or <code>RUNNING</code> status and knows nothing of its siblings, behaviour trees are modular, their subtrees are reusable verbatim, and — because the whole tree is re-ticked from the root at a fixed rate — they are inherently reactive, letting a single high-priority node pre-empt everything below it. A small vocabulary of node types (sequence, fallback, decorators, conditions, and actions) composes into rich behaviour, most often through the “condition-or-action” fallback idiom that also underlies Nav2’s robust, swappable recovery logic. Above the level of authored behaviour sits symbolic task planning, which represents the world as states, goals, and actions with preconditions and effects, and searches for a sequence of actions that achieves the goal — deliberation that complements the reactivity of behaviour trees and that, as <a href="16-language-llm-vlm-agents.html" class="quarto-xref"><span>Chapter 16</span></a> will show, large language models are increasingly able to perform from natural-language goals.</p>
+<p><strong>Key terms:</strong> behaviour tree, tick, <code>SUCCESS</code>/<code>FAILURE</code>/<code>RUNNING</code> status, sequence, fallback (selector), decorator, condition node, action node, modularity, reactivity, recovery branch, symbolic task planning, state, goal, action, precondition, effect, plan, PDDL.</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../chapters/12-reflexes-state-machines.html" class="pagination-link" aria-label="From Reflexes to State Machines">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">From Reflexes to State Machines</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../chapters/14-machine-learning-foundations.html" class="pagination-link" aria-label="Machine Learning Foundations for Robotics">
+        <span class="nav-page-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Machine Learning Foundations for Robotics</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/your-username/book/edit/main/chapters/13-behavior-trees-planning.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/your-username/book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>

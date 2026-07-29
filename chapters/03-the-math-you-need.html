@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.38">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>3&nbsp; The Math You Actually Need – Building Intelligent Robots</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../chapters/04-getting-started-ros2.html" rel="next">
+<link href="../chapters/02-anatomy-of-a-robot.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-67d0cd22cf25cf1028e4887fff0a232d.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../styles.css">
+</head>
+
+<body class="nav-sidebar docked quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/01-what-is-a-robot.html">Part I — Foundations</a></li><li class="breadcrumb-item"><a href="../chapters/03-the-math-you-need.html"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">The Math You Actually Need</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Building Intelligent Robots</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/your-username/book" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <div class="dropdown">
+      <a href="" title="Download" id="quarto-navigation-tool-dropdown-0" class="quarto-navigation-tool dropdown-toggle px-1" data-bs-toggle="dropdown" aria-expanded="false" role="link" aria-label="Download"><i class="bi bi-download"></i></a>
+      <ul class="dropdown-menu" aria-labelledby="quarto-navigation-tool-dropdown-0">
+          <li>
+            <a class="dropdown-item sidebar-tools-main-item" href="../Building-Intelligent-Robots.pdf">
+              <i class="bi bi-file-pdf pe-1"></i>
+            Download PDF
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item sidebar-tools-main-item" href="../Building-Intelligent-Robots.epub">
+              <i class="bi bi-journal pe-1"></i>
+            Download ePub
+            </a>
+          </li>
+      </ul>
+    </div>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part I — Foundations</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/01-what-is-a-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">What Is a Robot, Really?</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/02-anatomy-of-a-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Anatomy of a Robot: Sensors, Actuators, and Compute</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/03-the-math-you-need.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">The Math You Actually Need</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part II — ROS 2: The Robot’s Nervous System</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/04-getting-started-ros2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Getting Started with ROS 2</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/05-nodes-topics-services-actions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Nodes, Topics, Services, and Actions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/06-describing-simulating-robots.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Describing and Simulating a Robot</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part III — Perception: Giving Robots Senses</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/07-computer-vision.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Computer Vision for Robots</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/08-deep-learning-object-detection.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Deep Learning for Perception: Object Detection</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/09-sensor-fusion-state-estimation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Sensor Fusion and State Estimation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part IV — Navigation: Moving with Purpose</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/10-localization-mapping-slam.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Localization and Mapping (SLAM)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/11-autonomous-navigation-nav2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Autonomous Navigation with Nav2</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part V — Decision-Making: The Robot’s Brain</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/12-reflexes-state-machines.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">From Reflexes to State Machines</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/13-behavior-trees-planning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Behaviour Trees and Task Planning</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part VI — Learning: Robots That Improve</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/14-machine-learning-foundations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Machine Learning Foundations for Robotics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/15-reinforcement-learning-control.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Reinforcement Learning for Robot Control</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part VII — The Frontier: Modern AI-Powered Robots</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-7" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/16-language-llm-vlm-agents.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Language and Robots: LLM &amp; VLM Agents</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/17-capstone-intelligent-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Capstone: Build a Complete Intelligent Robot</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="false">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-8" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/a-setup-troubleshooting.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Environment Setup &amp; Troubleshooting</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/b-python-linux-refresher.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Python &amp; Linux Refresher</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/c-math-reference.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Math Reference</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/d-sim-to-real-hardware.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">From Simulation to Real Hardware</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/e-where-to-go-next.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Where to Go Next</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#introduction" id="toc-introduction" class="nav-link active" data-scroll-target="#introduction"><span class="header-section-number">3.1</span> Introduction</a></li>
+  <li><a href="#coordinate-frames" id="toc-coordinate-frames" class="nav-link" data-scroll-target="#coordinate-frames"><span class="header-section-number">3.2</span> Coordinate frames</a></li>
+  <li><a href="#rotations" id="toc-rotations" class="nav-link" data-scroll-target="#rotations"><span class="header-section-number">3.3</span> Rotations</a>
+  <ul class="collapse">
+  <li><a href="#rotation-in-two-dimensions" id="toc-rotation-in-two-dimensions" class="nav-link" data-scroll-target="#rotation-in-two-dimensions"><span class="header-section-number">3.3.1</span> Rotation in two dimensions</a></li>
+  <li><a href="#rotation-in-three-dimensions" id="toc-rotation-in-three-dimensions" class="nav-link" data-scroll-target="#rotation-in-three-dimensions"><span class="header-section-number">3.3.2</span> Rotation in three dimensions</a></li>
+  <li><a href="#euler-angles-and-quaternions-at-a-glance" id="toc-euler-angles-and-quaternions-at-a-glance" class="nav-link" data-scroll-target="#euler-angles-and-quaternions-at-a-glance"><span class="header-section-number">3.3.3</span> Euler angles and quaternions at a glance</a></li>
+  </ul></li>
+  <li><a href="#homogeneous-transformations" id="toc-homogeneous-transformations" class="nav-link" data-scroll-target="#homogeneous-transformations"><span class="header-section-number">3.4</span> Homogeneous transformations</a>
+  <ul class="collapse">
+  <li><a href="#a-worked-example" id="toc-a-worked-example" class="nav-link" data-scroll-target="#a-worked-example"><span class="header-section-number">3.4.1</span> A worked example</a></li>
+  </ul></li>
+  <li><a href="#probability-for-robots" id="toc-probability-for-robots" class="nav-link" data-scroll-target="#probability-for-robots"><span class="header-section-number">3.5</span> Probability for robots</a></li>
+  <li><a href="#linear-algebra-and-calculus-refresher" id="toc-linear-algebra-and-calculus-refresher" class="nav-link" data-scroll-target="#linear-algebra-and-calculus-refresher"><span class="header-section-number">3.6</span> Linear algebra and calculus refresher</a></li>
+  <li><a href="#hands-on-project-frame-transforms-in-python" id="toc-hands-on-project-frame-transforms-in-python" class="nav-link" data-scroll-target="#hands-on-project-frame-transforms-in-python"><span class="header-section-number">3.7</span> Hands-on project: frame transforms in Python</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">3.8</span> Exercises</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">3.9</span> Summary</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/your-username/book/edit/main/chapters/03-the-math-you-need.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/your-username/book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/01-what-is-a-robot.html">Part I — Foundations</a></li><li class="breadcrumb-item"><a href="../chapters/03-the-math-you-need.html"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">The Math You Actually Need</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-math" class="quarto-section-identifier"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">The Math You Actually Need</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-tip callout-titled" title="Learning objectives">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Learning objectives
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>By the end of this chapter you will be able to:</p>
+<ul>
+<li>Explain why every spatial quantity in robotics is meaningful only relative to a named coordinate frame.</li>
+<li>Construct rotation matrices in 2D and 3D, and relate them to Euler angles and quaternions.</li>
+<li>Assemble homogeneous transformation matrices and compose them in the correct order to change a point’s frame of reference.</li>
+<li>State why a robot must reason under uncertainty, and use random variables, distributions, and expectation to describe noisy measurements.</li>
+<li>Recall the specific linear-algebra and calculus results the remainder of the book depends on.</li>
+</ul>
+</div>
+</div>
+<section id="introduction" class="level2" data-number="3.1">
+<h2 data-number="3.1" class="anchored" data-anchor-id="introduction"><span class="header-section-number">3.1</span> Introduction</h2>
+<p>Robotics is, to a large extent, applied geometry and applied probability. A robot must answer two kinds of question continually: <em>where is something</em> — the wheel, the obstacle, the goal — and <em>how certain am I</em> of that answer. The first is a question of coordinate frames and transformations; the second is a question of probability. This chapter develops exactly the mathematics needed to pose and answer both, and no more.</p>
+<p>The treatment is deliberately narrow. The aim is not a survey of linear algebra, geometry, and statistics but a working command of the specific tools this book uses: rotation and transformation matrices to move points between frames, and elementary probability to describe the noise established as unavoidable in <a href="02-anatomy-of-a-robot.html" class="quarto-xref"><span>Chapter 2</span></a>. Each result is developed with enough rigour to be trusted and enough explanation to be learned, assuming only first-year calculus and linear algebra. Where a topic has depth beyond the book’s needs — the group structure of rotations, the full theory of quaternions — the chapter indicates the direction without pursuing it.</p>
+<p>A note on why this matters before the mechanics begin. The single most common class of bug in robotics software is the <em>frame error</em>: computing with two quantities expressed in different coordinate frames as though they shared one. Such bugs rarely announce themselves; the program runs and produces plausible but wrong numbers. The discipline this chapter instils — never writing a coordinate without knowing its frame — is the antidote, and it repays the effort in every subsequent chapter.</p>
+</section>
+<section id="coordinate-frames" class="level2" data-number="3.2">
+<h2 data-number="3.2" class="anchored" data-anchor-id="coordinate-frames"><span class="header-section-number">3.2</span> Coordinate frames</h2>
+<p>A <strong>coordinate frame</strong> is a reference system — an origin and a set of axes — against which positions and orientations are measured. A bare triple of numbers such as <span class="math inline">\((2, 0, 0)\)</span> is meaningless in isolation; it acquires meaning only when the frame it is expressed in is named. The point “two metres ahead of the robot” and the point “two metres east of the room’s corner” may both be written <span class="math inline">\((2, 0, 0)\)</span>, yet they are different physical locations because they are stated in different frames.</p>
+<p>Three frames recur throughout the book.</p>
+<ul>
+<li>The <strong>world frame</strong> (also called the map or global frame) is fixed to the environment. Its origin is an arbitrary but permanent reference point — a corner of the room, the robot’s starting pose — and it does not move. Positions in the world frame are absolute.</li>
+<li>The <strong>robot frame</strong> (or body or base frame) is attached to the robot and moves with it. Conventionally its origin sits at the centre of the robot’s base, its <span class="math inline">\(x\)</span>-axis points forward, its <span class="math inline">\(y\)</span>-axis to the left, and its <span class="math inline">\(z\)</span>-axis up. A point expressed in this frame answers “where is this relative to me, right now.”</li>
+<li>A <strong>sensor frame</strong> is attached to a particular sensor — a camera or LiDAR — mounted at some fixed offset and orientation on the robot. A LiDAR reports the distances it measures in its own frame, because that is where the measurement physically originates.</li>
+</ul>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>A <strong>coordinate frame</strong> is a choice of origin and orthonormal axes with respect to which the coordinates of points and the components of vectors are expressed. A <strong>pose</strong> is the combination of a frame’s position and orientation relative to another frame.</p>
+</div>
+</div>
+<p>The recurring computational problem follows immediately. A LiDAR detects an obstacle and reports its location in the <em>sensor</em> frame. To avoid the obstacle, the planner needs that location in the <em>robot</em> frame; to remember it on a map, the system needs it in the <em>world</em> frame. The obstacle has not moved — only its description changes with the frame. Converting a point’s coordinates from one frame to another is called applying a <strong>transformation</strong>, and the rest of this chapter builds the machinery to do so. We adopt a notation that keeps frames explicit: <span class="math inline">\(\mathbf{p}^{A}\)</span> denotes the point <span class="math inline">\(\mathbf{p}\)</span> expressed in frame <span class="math inline">\(A\)</span>, and <span class="math inline">\(T^{A}_{B}\)</span> denotes the transformation that converts coordinates from frame <span class="math inline">\(B\)</span> into frame <span class="math inline">\(A\)</span>.</p>
+<div class="callout callout-style-default callout-important callout-titled" title="Every coordinate carries a frame">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Important</span>Every coordinate carries a frame
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Treat a coordinate without a named frame as an incomplete quantity, in the same way a physical measurement without units is incomplete. Adopting a notation that records the frame of every point and every transformation — as <span class="math inline">\(\mathbf{p}^{A}\)</span> and <span class="math inline">\(T^{A}_{B}\)</span> do — turns frame errors from silent numerical mistakes into visible mismatches, because the frame labels of a valid composition must line up.</p>
+</div>
+</div>
+</section>
+<section id="rotations" class="level2" data-number="3.3">
+<h2 data-number="3.3" class="anchored" data-anchor-id="rotations"><span class="header-section-number">3.3</span> Rotations</h2>
+<p>A transformation between frames combines a <em>rotation</em>, which accounts for the axes pointing in different directions, and a <em>translation</em>, which accounts for the origins sitting in different places. Rotation is the subtler of the two, so we treat it first.</p>
+<section id="rotation-in-two-dimensions" class="level3" data-number="3.3.1">
+<h3 data-number="3.3.1" class="anchored" data-anchor-id="rotation-in-two-dimensions"><span class="header-section-number">3.3.1</span> Rotation in two dimensions</h3>
+<p>Consider two frames sharing an origin, with frame <span class="math inline">\(B\)</span> rotated by an angle <span class="math inline">\(\theta\)</span> relative to frame <span class="math inline">\(A\)</span>. A point with coordinates <span class="math inline">\((x, y)\)</span> in frame <span class="math inline">\(B\)</span> has coordinates in frame <span class="math inline">\(A\)</span> given by</p>
+<p><span class="math display">\[
+\begin{bmatrix} x' \\ y' \end{bmatrix}
+=
+\begin{bmatrix} \cos\theta &amp; -\sin\theta \\ \sin\theta &amp; \cos\theta \end{bmatrix}
+\begin{bmatrix} x \\ y \end{bmatrix}.
+\]</span></p>
+<p>The <span class="math inline">\(2 \times 2\)</span> matrix is the <strong>rotation matrix</strong> <span class="math inline">\(R(\theta)\)</span>. Its columns have a concrete meaning worth internalizing: the first column, <span class="math inline">\((\cos\theta, \sin\theta)\)</span>, is where frame <span class="math inline">\(B\)</span>’s <span class="math inline">\(x\)</span>-axis points when expressed in frame <span class="math inline">\(A\)</span>, and the second column is where <span class="math inline">\(B\)</span>’s <span class="math inline">\(y\)</span>-axis points. A rotation matrix is, quite literally, a record of where the rotated frame’s axes lie in the original frame.</p>
+<p>Two properties characterize rotation matrices and will be used repeatedly. First, the columns are mutually perpendicular unit vectors — the matrix is <em>orthonormal</em> — which is expressed compactly as <span class="math inline">\(R^{\top} R = I\)</span>. Second, and as a consequence, the inverse rotation is simply the transpose:</p>
+<p><span class="math display">\[
+R(\theta)^{-1} = R(\theta)^{\top} = R(-\theta).
+\]</span></p>
+<p>This is a computational gift. Undoing a rotation never requires the general, costly, and numerically delicate procedure of matrix inversion; transposing suffices, which is both faster and exact.</p>
+</section>
+<section id="rotation-in-three-dimensions" class="level3" data-number="3.3.2">
+<h3 data-number="3.3.2" class="anchored" data-anchor-id="rotation-in-three-dimensions"><span class="header-section-number">3.3.2</span> Rotation in three dimensions</h3>
+<p>In three dimensions a rotation is described by a <span class="math inline">\(3 \times 3\)</span> orthonormal matrix with the same defining property, <span class="math inline">\(R^{\top}R = I\)</span> and <span class="math inline">\(R^{-1} = R^{\top}\)</span>. The elementary rotations about the three coordinate axes generalize the 2D case; rotation by <span class="math inline">\(\theta\)</span> about the <span class="math inline">\(z\)</span>-axis, for example, leaves the <span class="math inline">\(z\)</span>-coordinate fixed and rotates the other two:</p>
+<p><span class="math display">\[
+R_z(\theta) =
+\begin{bmatrix}
+\cos\theta &amp; -\sin\theta &amp; 0 \\
+\sin\theta &amp; \cos\theta &amp; 0 \\
+0 &amp; 0 &amp; 1
+\end{bmatrix}.
+\]</span></p>
+<p>Rotations about the <span class="math inline">\(x\)</span>- and <span class="math inline">\(y\)</span>-axes have analogous forms. A general 3D rotation is a product of such elementary rotations, and here a subtlety appears that has no counterpart in the plane: <strong>3D rotations do not commute</strong>. Rotating about <span class="math inline">\(x\)</span> and then about <span class="math inline">\(y\)</span> leaves an object in a different orientation than rotating about <span class="math inline">\(y\)</span> and then about <span class="math inline">\(x\)</span>. Mathematically this is the statement that matrix multiplication is not commutative, <span class="math inline">\(R_x R_y \neq R_y R_x\)</span>; physically it is easily confirmed by rotating a book through two right angles in the two orders. This non-commutativity is the root of much of the difficulty in representing 3D orientation, and it motivates the alternatives that follow.</p>
+</section>
+<section id="euler-angles-and-quaternions-at-a-glance" class="level3" data-number="3.3.3">
+<h3 data-number="3.3.3" class="anchored" data-anchor-id="euler-angles-and-quaternions-at-a-glance"><span class="header-section-number">3.3.3</span> Euler angles and quaternions at a glance</h3>
+<p>A full <span class="math inline">\(3 \times 3\)</span> matrix uses nine numbers to describe an orientation that has only three degrees of freedom, so more compact representations are attractive.</p>
+<p><strong>Euler angles</strong> describe an orientation as three successive rotations about specified axes, commonly named <em>roll</em>, <em>pitch</em>, and <em>yaw</em> (rotation about the forward, sideways, and vertical axes). They are intuitive and appear constantly in user-facing contexts. They carry two liabilities. Because rotations do not commute, the three angles mean nothing without a stated convention for the order in which they are applied, and conventions differ between fields and software. More seriously, certain orientations suffer <em>gimbal lock</em>, a configuration in which two of the three axes align and one degree of freedom is lost, making the representation locally degenerate.</p>
+<p><strong>Quaternions</strong> represent an orientation as a four-number object, one real and three imaginary components, subject to a unit-length constraint. The extra number relative to Euler angles buys freedom from gimbal lock and a numerically stable, efficient way to compose and interpolate rotations, which is why quaternions are the internal representation of orientation in most robotics software, ROS 2 included. Their cost is interpretability: a quaternion’s four components have no direct geometric reading. For the purposes of this book it is enough to recognize a quaternion when it appears — for instance in a ROS 2 orientation message — to know that it encodes a 3D rotation free of gimbal lock, and to convert it to a rotation matrix or Euler angles with a library function when a human-readable form is needed.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Representation</th>
+<th>Numbers</th>
+<th>Strengths</th>
+<th>Weaknesses</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Rotation matrix</td>
+<td>9</td>
+<td>Direct to apply; composes by multiplication</td>
+<td>Redundant; drifts from orthonormality</td>
+</tr>
+<tr class="even">
+<td>Euler angles</td>
+<td>3</td>
+<td>Intuitive, human-readable</td>
+<td>Order-dependent; gimbal lock</td>
+</tr>
+<tr class="odd">
+<td>Quaternion</td>
+<td>4</td>
+<td>Compact, stable, no gimbal lock</td>
+<td>Not directly interpretable</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="homogeneous-transformations" class="level2" data-number="3.4">
+<h2 data-number="3.4" class="anchored" data-anchor-id="homogeneous-transformations"><span class="header-section-number">3.4</span> Homogeneous transformations</h2>
+<p>Rotation alone assumes the two frames share an origin. In general they do not: the robot frame’s origin sits at the robot, displaced from the world frame’s origin. A change of frame therefore requires a rotation <span class="math inline">\(R\)</span> <em>and</em> a translation <span class="math inline">\(\mathbf{t}\)</span>, the vector from one origin to the other. Expressing a point <span class="math inline">\(\mathbf{p}^{B}\)</span> in frame <span class="math inline">\(A\)</span> takes the form</p>
+<p><span class="math display">\[
+\mathbf{p}^{A} = R^{A}_{B}\,\mathbf{p}^{B} + \mathbf{t}^{A}_{B}.
+\]</span></p>
+<p>Carrying a rotation and a translation as two separate objects, and remembering to multiply by one and add the other in the right order, is error-prone — especially when several transformations are chained. A single algebraic device eliminates the bookkeeping.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>A <strong>homogeneous transformation matrix</strong> represents a rotation and a translation together as one <span class="math inline">\(4 \times 4\)</span> matrix acting on points augmented with a fourth coordinate equal to 1: <span class="math display">\[
+T^{A}_{B} =
+\begin{bmatrix} R^{A}_{B} &amp; \mathbf{t}^{A}_{B} \\ \mathbf{0}^{\top} &amp; 1 \end{bmatrix},
+\qquad
+\begin{bmatrix} \mathbf{p}^{A} \\ 1 \end{bmatrix}
+=
+T^{A}_{B}
+\begin{bmatrix} \mathbf{p}^{B} \\ 1 \end{bmatrix}.
+\]</span></p>
+</div>
+</div>
+<p>Appending a 1 to each point — using <em>homogeneous coordinates</em> — is the trick that makes this work. Multiplying the augmented point by the <span class="math inline">\(4\times4\)</span> matrix reproduces exactly <span class="math inline">\(R\mathbf{p} + \mathbf{t}\)</span> in the first three rows, folding the rotation and the translation into a single matrix multiplication. In two dimensions the same construction uses a <span class="math inline">\(3\times3\)</span> matrix built from a <span class="math inline">\(2\times2\)</span> rotation and a two-vector translation; the running project uses the 2D form, since a ground robot on a flat floor has a planar pose.</p>
+<p>The decisive advantage of this representation is <strong>composition</strong>. Suppose the transform from the sensor frame to the robot frame is <span class="math inline">\(T^{R}_{S}\)</span> and the transform from the robot frame to the world frame is <span class="math inline">\(T^{W}_{R}\)</span>. The transform from the sensor frame directly to the world frame is their product:</p>
+<p><span class="math display">\[
+T^{W}_{S} = T^{W}_{R}\, T^{R}_{S}.
+\]</span></p>
+<p>A chain of frames collapses into a single matrix by multiplication, and the frame labels provide a built-in check: the inner labels (<span class="math inline">\(R\)</span> and <span class="math inline">\(R\)</span>) must match, and the result carries the outer labels (<span class="math inline">\(W\)</span> and <span class="math inline">\(S\)</span>). This is precisely how a robot converts a LiDAR reading in the sensor frame into a world-frame map coordinate — it composes the fixed sensor-to-robot mount transform with the current robot-to-world pose. ROS 2 automates exactly this bookkeeping through its transform system (<a href="05-nodes-topics-services-actions.html" class="quarto-xref"><span>Chapter 5</span></a>).</p>
+<div class="callout callout-style-default callout-important callout-titled" title="Order matters">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Important</span>Order matters
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Because the underlying rotations do not commute, transformation composition does not commute: <span class="math inline">\(T^{W}_{R}\,T^{R}_{S} \neq T^{R}_{S}\,T^{W}_{R}\)</span> in general, and the second product is not even a valid frame chain. Transforms compose right-to-left, each matrix converting <em>into</em> the frame the next one expects, and reversing the order produces a result that is either wrong or meaningless. When a transform pipeline yields a point in an impossible location, an inverted composition order is the first suspect.</p>
+</div>
+</div>
+<p>Inverting a transform — converting from frame <span class="math inline">\(A\)</span> back to frame <span class="math inline">\(B\)</span> — has a tidy closed form that avoids general <span class="math inline">\(4\times4\)</span> inversion, exploiting the fact that a rotation’s inverse is its transpose:</p>
+<p><span class="math display">\[
+\left(T^{A}_{B}\right)^{-1} = T^{B}_{A} =
+\begin{bmatrix} R^{\top} &amp; -R^{\top}\mathbf{t} \\ \mathbf{0}^{\top} &amp; 1 \end{bmatrix}.
+\]</span></p>
+<section id="a-worked-example" class="level3" data-number="3.4.1">
+<h3 data-number="3.4.1" class="anchored" data-anchor-id="a-worked-example"><span class="header-section-number">3.4.1</span> A worked example</h3>
+<p>Let frame <span class="math inline">\(B\)</span> be rotated by <span class="math inline">\(\theta = 90°\)</span> relative to frame <span class="math inline">\(A\)</span> and translated so that <span class="math inline">\(B\)</span>’s origin sits at <span class="math inline">\((1, 2)\)</span> in <span class="math inline">\(A\)</span>. Consider the point <span class="math inline">\(\mathbf{p}^{B} = (2, 0)\)</span> — two units along <span class="math inline">\(B\)</span>’s <span class="math inline">\(x\)</span>-axis. Its coordinates in <span class="math inline">\(A\)</span> are</p>
+<p><span class="math display">\[
+\mathbf{p}^{A}
+=
+\begin{bmatrix} \cos 90° &amp; -\sin 90° \\ \sin 90° &amp; \cos 90° \end{bmatrix}
+\begin{bmatrix} 2 \\ 0 \end{bmatrix}
++
+\begin{bmatrix} 1 \\ 2 \end{bmatrix}
+=
+\begin{bmatrix} 0 &amp; -1 \\ 1 &amp; 0 \end{bmatrix}
+\begin{bmatrix} 2 \\ 0 \end{bmatrix}
++
+\begin{bmatrix} 1 \\ 2 \end{bmatrix}
+=
+\begin{bmatrix} 0 \\ 2 \end{bmatrix}
++
+\begin{bmatrix} 1 \\ 2 \end{bmatrix}
+=
+\begin{bmatrix} 1 \\ 4 \end{bmatrix}.
+\]</span></p>
+<p>The rotation sends the point that lay along <span class="math inline">\(B\)</span>’s <span class="math inline">\(x\)</span>-axis onto a direction parallel to <span class="math inline">\(A\)</span>’s <span class="math inline">\(y\)</span>-axis, and the translation then shifts it by <span class="math inline">\(B\)</span>’s origin. Verifying this geometrically — sketching both frames and locating the point — is the surest way to build intuition, and it is exactly the computation the chapter project performs and visualizes in code.</p>
+</section>
+</section>
+<section id="probability-for-robots" class="level2" data-number="3.5">
+<h2 data-number="3.5" class="anchored" data-anchor-id="probability-for-robots"><span class="header-section-number">3.5</span> Probability for robots</h2>
+<p>Every quantity a robot senses is corrupted by noise (<a href="02-anatomy-of-a-robot.html" class="quarto-xref"><span>Chapter 2</span></a>), and every action it takes has an uncertain effect: a wheel slips, a motor responds imperfectly. A robot that treated each measurement as exact truth would accumulate errors until its model of the world diverged from reality. The response is not to pretend the uncertainty away but to represent it explicitly and reason about it. This is why probability, alongside geometry, is a mathematical pillar of the field.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>A <strong>random variable</strong> is a quantity whose value is not fixed but described by a <strong>probability distribution</strong>, a function assigning to each possible value (or range of values) how likely it is to occur.</p>
+</div>
+</div>
+<p>Rather than claiming the obstacle is at exactly <span class="math inline">\(3.2\)</span> m, a robot represents its estimate as a random variable — most probably near <span class="math inline">\(3.2\)</span> m, with a spread reflecting the sensor’s noise. Two summary quantities describe such a distribution and suffice for most of this book’s needs. The <strong>expectation</strong> or <em>mean</em>, written <span class="math inline">\(\mathbb{E}[X]\)</span>, is the probability-weighted average value — the estimate’s centre of mass, the single best guess. The <strong>variance</strong>, <span class="math inline">\(\operatorname{Var}(X) = \mathbb{E}\big[(X - \mathbb{E}[X])^2\big]\)</span>, measures the spread about the mean; its square root, the <strong>standard deviation</strong> <span class="math inline">\(\sigma\)</span>, shares the units of <span class="math inline">\(X\)</span> and expresses uncertainty in a directly interpretable way. A small <span class="math inline">\(\sigma\)</span> is a confident estimate, a large <span class="math inline">\(\sigma\)</span> a vague one.</p>
+<p>One distribution dominates robotics: the <strong>Gaussian</strong>, or <em>normal</em>, distribution, the familiar bell curve specified entirely by its mean <span class="math inline">\(\mu\)</span> and standard deviation <span class="math inline">\(\sigma\)</span>,</p>
+<p><span class="math display">\[
+p(x) = \frac{1}{\sigma\sqrt{2\pi}}\, \exp\!\left(-\frac{(x-\mu)^2}{2\sigma^2}\right).
+\]</span></p>
+<p>Its prevalence is not merely convenience. The <em>central limit theorem</em> explains why the accumulation of many small independent disturbances — precisely the situation of a sensor buffeted by countless tiny effects — tends toward a Gaussian regardless of the individual causes, so the bell curve is often an accurate model of real noise. It is also mathematically tractable: a Gaussian is captured by just a mean and a variance, and these propagate through the linear operations of the preceding sections in closed form. This combination of realism and tractability is what makes the <em>Kalman filter</em>, the central tool of <a href="09-sensor-fusion-state-estimation.html" class="quarto-xref"><span>Chapter 9</span></a>, both principled and efficient.</p>
+<div class="callout callout-style-default callout-tip callout-titled" title="Why this matters">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Why this matters
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Recasting perception as estimating the parameters of a distribution rather than reading off a value reframes the robot’s task. The question shifts from “where is the obstacle” to “what is my best estimate of the obstacle’s location, and how confident am I.” That confidence is not a philosophical nicety: it is the quantity that tells a state estimator how much to trust a drifting encoder against a noisy LiDAR (<a href="09-sensor-fusion-state-estimation.html" class="quarto-xref"><span>Chapter 9</span></a>), and it is what lets a robot know when it is lost. Uncertainty is data.</p>
+</div>
+</div>
+</section>
+<section id="linear-algebra-and-calculus-refresher" class="level2" data-number="3.6">
+<h2 data-number="3.6" class="anchored" data-anchor-id="linear-algebra-and-calculus-refresher"><span class="header-section-number">3.6</span> Linear algebra and calculus refresher</h2>
+<p>The book draws on a small and specific portion of first-year mathematics, collected here for reference. The full treatment lives in <a href="../appendices/c-math-reference.html" class="quarto-xref"><span>Chapter 20</span></a>.</p>
+<p>From <strong>linear algebra</strong>, a <em>vector</em> represents both a point’s coordinates and a displacement, and the operations used are addition, scaling, and two products. The <em>dot product</em> <span class="math inline">\(\mathbf{a} \cdot \mathbf{b} = \sum_i a_i b_i\)</span> yields a scalar, measures how much two vectors align, and is zero exactly when they are perpendicular; it is the basis of projection and of the orthonormality condition on rotation matrices. The <em>cross product</em>, in three dimensions, yields a vector perpendicular to its two inputs and appears in descriptions of rotation and torque. <em>Matrix multiplication</em> is the composition of linear maps and is, as established above, non-commutative — the fact underlying the order sensitivity of transformations. <em>Matrix inverse</em> undoes a linear map; for the rotation and transformation matrices of this book the inverse has a closed form and need never be computed by brute force.</p>
+<p>From <strong>calculus</strong>, the <em>derivative</em> is a rate of change, and it enters robotics through time: velocity is the derivative of position, acceleration the derivative of velocity, and the encoders and IMUs of <a href="02-anatomy-of-a-robot.html" class="quarto-xref"><span>Chapter 2</span></a> measure precisely such rates. The reverse operation, <em>integration</em>, accumulates a rate into a total — integrating wheel velocity to recover distance travelled — and it is the accumulation of error in this integration that produces the <em>drift</em> discussed earlier. The <em>gradient</em> generalizes the derivative to functions of several variables, pointing in the direction of steepest increase; it is the engine of the optimization and learning methods in <a href="14-machine-learning-foundations.html" class="quarto-xref"><span>Chapter 14</span></a> and <a href="15-reinforcement-learning-control.html" class="quarto-xref"><span>Chapter 15</span></a>. These few ideas, applied carefully, carry the entire book.</p>
+</section>
+<section id="hands-on-project-frame-transforms-in-python" class="level2" data-number="3.7">
+<h2 data-number="3.7" class="anchored" data-anchor-id="hands-on-project-frame-transforms-in-python"><span class="header-section-number">3.7</span> Hands-on project: frame transforms in Python</h2>
+<p>The objective of this project is to make coordinate frames and transformations concrete by implementing and visualizing them, converting the geometry of this chapter into code that will be reused throughout the book. The companion folder is <code>code/ch03-transforms/</code>; the essential dependencies are NumPy for the linear algebra and matplotlib for the visualization.</p>
+<p>The scenario is the recurring one: a sensor mounted on the robot detects a point, and the point must be expressed in the robot frame and then the world frame. Working in two dimensions, define a helper that builds a <span class="math inline">\(3 \times 3\)</span> homogeneous transform from a rotation angle and a translation, then use it to construct the sensor-to-robot and robot-to-world transforms and compose them.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> transform_2d(theta, tx, ty):</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Homogeneous 2D transform: rotation by theta then translation (tx, ty)."""</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    c, s <span class="op">=</span> np.cos(theta), np.sin(theta)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([[c, <span class="op">-</span>s, tx],</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>                     [s,  c, ty],</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>                     [<span class="dv">0</span>,  <span class="dv">0</span>,  <span class="dv">1</span>]])</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Sensor mounted 0.2 m ahead of robot centre, rotated 90 degrees.</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>T_robot_sensor <span class="op">=</span> transform_2d(np.pi <span class="op">/</span> <span class="dv">2</span>, <span class="fl">0.2</span>, <span class="fl">0.0</span>)</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Robot located at (1, 2) in the world, facing 45 degrees.</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>T_world_robot <span class="op">=</span> transform_2d(np.pi <span class="op">/</span> <span class="dv">4</span>, <span class="fl">1.0</span>, <span class="fl">2.0</span>)</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="co"># A point detected 3 m in front of the sensor, in the sensor frame.</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>p_sensor <span class="op">=</span> np.array([<span class="fl">3.0</span>, <span class="fl">0.0</span>, <span class="fl">1.0</span>])          <span class="co"># note the trailing 1</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>p_robot <span class="op">=</span> T_robot_sensor <span class="op">@</span> p_sensor            <span class="co"># into the robot frame</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>T_world_sensor <span class="op">=</span> T_world_robot <span class="op">@</span> T_robot_sensor  <span class="co"># compose the chain</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>p_world <span class="op">=</span> T_world_sensor <span class="op">@</span> p_sensor            <span class="co"># straight to the world frame</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"point in robot frame:"</span>, p_robot[:<span class="dv">2</span>])</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"point in world frame:"</span>, p_world[:<span class="dv">2</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The full program in the companion folder extends this core in three ways. It plots each frame as a pair of axis arrows drawn from the columns of the transform, so the rotations and offsets are visible rather than merely numerical. It overlays the detected point in every frame to confirm that its physical location is unchanged while its coordinates differ. And it demonstrates the non-commutativity warned of above by composing the two transforms in both orders and showing that the results disagree. Completing and running this project is the most efficient way to convert the chapter’s algebra into the reliable intuition the rest of the book assumes.</p>
+</section>
+<section id="exercises" class="level2" data-number="3.8">
+<h2 data-number="3.8" class="anchored" data-anchor-id="exercises"><span class="header-section-number">3.8</span> Exercises</h2>
+<ol type="1">
+<li>⭐ A point has coordinates <span class="math inline">\((4, 1)\)</span> in a frame <span class="math inline">\(B\)</span> that is translated by <span class="math inline">\((2, 3)\)</span> relative to frame <span class="math inline">\(A\)</span> with no rotation. Give the point’s coordinates in <span class="math inline">\(A\)</span>, and state why no rotation matrix is needed.</li>
+<li>⭐ Construct the <span class="math inline">\(2 \times 2\)</span> rotation matrix for <span class="math inline">\(\theta = 30°\)</span> and use it to rotate the vector <span class="math inline">\((1, 0)\)</span>. Confirm that the result has unit length, and explain why any rotation must preserve length.</li>
+<li>⭐⭐ Given two 2D homogeneous transforms <span class="math inline">\(T^{R}_{S}\)</span> and <span class="math inline">\(T^{W}_{R}\)</span>, compute both <span class="math inline">\(T^{W}_{R} T^{R}_{S}\)</span> and <span class="math inline">\(T^{R}_{S} T^{W}_{R}\)</span> for a specific numerical choice, verify that they differ, and explain in frame terms why only one of the two products is meaningful.</li>
+<li>⭐⭐ A sensor reports an obstacle at <span class="math inline">\((1.5, 0)\)</span> in its own frame. The sensor is mounted at <span class="math inline">\((0.1, 0)\)</span> on the robot, rotated <span class="math inline">\(90°\)</span>; the robot is at <span class="math inline">\((3, 1)\)</span> in the world, rotated <span class="math inline">\(180°\)</span>. Compute the obstacle’s world-frame coordinates by composing transforms, showing each step.</li>
+<li>⭐⭐⭐ A colleague’s transform pipeline places a nearby obstacle far outside the room. Using the frame-label bookkeeping of this chapter, describe a systematic procedure for locating the fault, and identify the two most likely errors (an inverted transform and a reversed composition order), explaining how each would manifest in the output.</li>
+</ol>
+</section>
+<section id="summary" class="level2" data-number="3.9">
+<h2 data-number="3.9" class="anchored" data-anchor-id="summary"><span class="header-section-number">3.9</span> Summary</h2>
+<p>Robotics rests on applied geometry and applied probability. Every spatial quantity is meaningful only relative to a named coordinate frame, and the recurring task of converting a point between the world, robot, and sensor frames is accomplished with transformations. A rotation is captured by an orthonormal matrix whose inverse is its transpose, extended to three dimensions where rotations no longer commute; Euler angles and quaternions offer compact alternatives, the latter favoured in practice for its stability. Combining rotation with translation, a homogeneous transformation matrix represents a full change of frame as a single matrix, composes chains of frames by multiplication, and demands respect for order because that multiplication does not commute. Because sensing and action are inherently noisy, a robot represents quantities as random variables described by distributions — most often the Gaussian, summarized by a mean and a standard deviation — and reasons about its own uncertainty rather than assuming exactness. These tools, drawn from a deliberately small slice of linear algebra and calculus, are the mathematical spine that supports the software framework of Part II and every capability built thereafter.</p>
+<p><strong>Key terms:</strong> coordinate frame, world/robot/sensor frame, pose, rotation matrix, orthonormality, Euler angles, gimbal lock, quaternion, homogeneous transformation, composition, random variable, probability distribution, expectation, variance, standard deviation, Gaussian distribution, uncertainty.</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../chapters/02-anatomy-of-a-robot.html" class="pagination-link" aria-label="Anatomy of a Robot: Sensors, Actuators, and Compute">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Anatomy of a Robot: Sensors, Actuators, and Compute</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../chapters/04-getting-started-ros2.html" class="pagination-link" aria-label="Getting Started with ROS 2">
+        <span class="nav-page-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Getting Started with ROS 2</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/your-username/book/edit/main/chapters/03-the-math-you-need.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/your-username/book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>

@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.38">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>11&nbsp; Autonomous Navigation with Nav2 – Building Intelligent Robots</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../chapters/12-reflexes-state-machines.html" rel="next">
+<link href="../chapters/10-localization-mapping-slam.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-67d0cd22cf25cf1028e4887fff0a232d.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../styles.css">
+</head>
+
+<body class="nav-sidebar docked quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/10-localization-mapping-slam.html">Part IV — Navigation: Moving with Purpose</a></li><li class="breadcrumb-item"><a href="../chapters/11-autonomous-navigation-nav2.html"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Autonomous Navigation with Nav2</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Building Intelligent Robots</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/your-username/book" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <div class="dropdown">
+      <a href="" title="Download" id="quarto-navigation-tool-dropdown-0" class="quarto-navigation-tool dropdown-toggle px-1" data-bs-toggle="dropdown" aria-expanded="false" role="link" aria-label="Download"><i class="bi bi-download"></i></a>
+      <ul class="dropdown-menu" aria-labelledby="quarto-navigation-tool-dropdown-0">
+          <li>
+            <a class="dropdown-item sidebar-tools-main-item" href="../Building-Intelligent-Robots.pdf">
+              <i class="bi bi-file-pdf pe-1"></i>
+            Download PDF
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item sidebar-tools-main-item" href="../Building-Intelligent-Robots.epub">
+              <i class="bi bi-journal pe-1"></i>
+            Download ePub
+            </a>
+          </li>
+      </ul>
+    </div>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part I — Foundations</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/01-what-is-a-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">What Is a Robot, Really?</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/02-anatomy-of-a-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Anatomy of a Robot: Sensors, Actuators, and Compute</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/03-the-math-you-need.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">The Math You Actually Need</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part II — ROS 2: The Robot’s Nervous System</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/04-getting-started-ros2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Getting Started with ROS 2</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/05-nodes-topics-services-actions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Nodes, Topics, Services, and Actions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/06-describing-simulating-robots.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Describing and Simulating a Robot</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part III — Perception: Giving Robots Senses</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/07-computer-vision.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Computer Vision for Robots</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/08-deep-learning-object-detection.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Deep Learning for Perception: Object Detection</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/09-sensor-fusion-state-estimation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Sensor Fusion and State Estimation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part IV — Navigation: Moving with Purpose</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/10-localization-mapping-slam.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Localization and Mapping (SLAM)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/11-autonomous-navigation-nav2.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Autonomous Navigation with Nav2</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part V — Decision-Making: The Robot’s Brain</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/12-reflexes-state-machines.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">From Reflexes to State Machines</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/13-behavior-trees-planning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Behaviour Trees and Task Planning</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part VI — Learning: Robots That Improve</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/14-machine-learning-foundations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Machine Learning Foundations for Robotics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/15-reinforcement-learning-control.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Reinforcement Learning for Robot Control</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part VII — The Frontier: Modern AI-Powered Robots</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-7" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/16-language-llm-vlm-agents.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Language and Robots: LLM &amp; VLM Agents</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/17-capstone-intelligent-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Capstone: Build a Complete Intelligent Robot</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="false">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-8" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/a-setup-troubleshooting.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Environment Setup &amp; Troubleshooting</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/b-python-linux-refresher.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Python &amp; Linux Refresher</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/c-math-reference.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Math Reference</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/d-sim-to-real-hardware.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">From Simulation to Real Hardware</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/e-where-to-go-next.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Where to Go Next</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#introduction" id="toc-introduction" class="nav-link active" data-scroll-target="#introduction"><span class="header-section-number">11.1</span> Introduction</a></li>
+  <li><a href="#the-navigation-problem" id="toc-the-navigation-problem" class="nav-link" data-scroll-target="#the-navigation-problem"><span class="header-section-number">11.2</span> The navigation problem</a></li>
+  <li><a href="#the-nav2-architecture" id="toc-the-nav2-architecture" class="nav-link" data-scroll-target="#the-nav2-architecture"><span class="header-section-number">11.3</span> The Nav2 architecture</a></li>
+  <li><a href="#global-versus-local-planning" id="toc-global-versus-local-planning" class="nav-link" data-scroll-target="#global-versus-local-planning"><span class="header-section-number">11.4</span> Global versus local planning</a></li>
+  <li><a href="#path-planning-algorithms" id="toc-path-planning-algorithms" class="nav-link" data-scroll-target="#path-planning-algorithms"><span class="header-section-number">11.5</span> Path-planning algorithms</a></li>
+  <li><a href="#costmaps" id="toc-costmaps" class="nav-link" data-scroll-target="#costmaps"><span class="header-section-number">11.6</span> Costmaps</a></li>
+  <li><a href="#launching-nav2" id="toc-launching-nav2" class="nav-link" data-scroll-target="#launching-nav2"><span class="header-section-number">11.7</span> Launching Nav2</a></li>
+  <li><a href="#sending-goals-programmatically" id="toc-sending-goals-programmatically" class="nav-link" data-scroll-target="#sending-goals-programmatically"><span class="header-section-number">11.8</span> Sending goals programmatically</a></li>
+  <li><a href="#hands-on-project-autonomous-go-to-goal-and-patrol" id="toc-hands-on-project-autonomous-go-to-goal-and-patrol" class="nav-link" data-scroll-target="#hands-on-project-autonomous-go-to-goal-and-patrol"><span class="header-section-number">11.9</span> Hands-on project: autonomous go-to-goal and patrol</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">11.10</span> Exercises</a></li>
+  <li><a href="#beyond-the-default-stack" id="toc-beyond-the-default-stack" class="nav-link" data-scroll-target="#beyond-the-default-stack"><span class="header-section-number">11.11</span> Beyond the default stack</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">11.12</span> Summary</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/your-username/book/edit/main/chapters/11-autonomous-navigation-nav2.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/your-username/book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/10-localization-mapping-slam.html">Part IV — Navigation: Moving with Purpose</a></li><li class="breadcrumb-item"><a href="../chapters/11-autonomous-navigation-nav2.html"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Autonomous Navigation with Nav2</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-nav2" class="quarto-section-identifier"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Autonomous Navigation with Nav2</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-tip callout-titled" title="Learning objectives">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Learning objectives
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>By the end of this chapter you will be able to:</p>
+<ul>
+<li>State the navigation problem and decompose it into global planning, local control, and recovery.</li>
+<li>Describe the Nav2 architecture and the role of its behaviour-tree navigator, planner server, controller server, and recovery behaviours.</li>
+<li>Explain Dijkstra’s algorithm and A*, including the cost and heuristic notation that distinguishes them.</li>
+<li>Configure a layered costmap from static, obstacle, and inflation layers.</li>
+<li>Send navigation goals programmatically through the Nav2 action interface from a Python node.</li>
+<li>Build an autonomous go-to-goal behaviour with dynamic obstacle avoidance and a multi-waypoint patrol.</li>
+</ul>
+</div>
+</div>
+<section id="introduction" class="level2" data-number="11.1">
+<h2 data-number="11.1" class="anchored" data-anchor-id="introduction"><span class="header-section-number">11.1</span> Introduction</h2>
+<p>The previous chapter left the robot with two things it lacked before: a map of its environment and a reliable estimate of its pose within that map (<a href="10-localization-mapping-slam.html" class="quarto-xref"><span>Chapter 10</span></a>). These are the prerequisites for the capability this chapter develops — <strong>autonomous navigation</strong>, the ability to move safely and purposefully from where the robot is to where it has been asked to go. Navigation is where the sense–think–act loop of <a href="01-what-is-a-robot.html" class="quarto-xref"><span>Chapter 1</span></a> becomes a complete, self-directed system: the robot senses obstacles, thinks by planning and replanning a route, and acts by driving motors, continuously and without human steering.</p>
+<p>Navigation is not a single algorithm but a <em>stack</em> of cooperating components, because the problem naturally splits across time horizons. Deciding the overall route to a distant goal is a deliberative problem solved occasionally over the whole map; steering around a pedestrian who steps into the robot’s path is a reactive problem solved many times a second over the robot’s immediate surroundings. A well-designed navigation system runs both concurrently and lets them cooperate, and it must also decide what to do when both are stuck. In ROS 2, the mature, widely used framework that provides all of this is <strong>Nav2</strong>, the navigation stack, and this chapter is an applied study of it.</p>
+<p>We proceed from problem to architecture to algorithm to practice. After framing the navigation problem, we survey the Nav2 stack and the division of labour among its servers. We then examine the two planning horizons and the classical path-planning algorithms — Dijkstra’s algorithm and A* — that underlie global planning, giving the cost and heuristic notation precisely. We study costmaps, the layered obstacle representation on which planning operates. Finally we drive the robot autonomously, first from RViz and then from a Python node that sends goals through the Nav2 action interface, culminating in a multi-waypoint patrol with dynamic obstacle avoidance. The running example remains the simulated differential-drive robot in Gazebo and RViz.</p>
+</section>
+<section id="the-navigation-problem" class="level2" data-number="11.2">
+<h2 data-number="11.2" class="anchored" data-anchor-id="the-navigation-problem"><span class="header-section-number">11.2</span> The navigation problem</h2>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>Autonomous navigation</strong> is the problem of computing and executing a safe, feasible motion that takes a robot from its current pose to a specified goal pose, in a possibly changing environment, using only the robot’s own sensing and computation.</p>
+</div>
+</div>
+<p>Three words in this definition carry weight. <strong>Safe</strong> means the robot must not collide with obstacles — including obstacles that were not on the map when it was built, such as a moving person or a chair pushed into a corridor. <strong>Feasible</strong> means the motion must respect the robot’s physical constraints: a differential-drive robot cannot move sideways, and it has limits on how fast it can accelerate and turn. <strong>Changing</strong> means the plan cannot be computed once and executed blindly; the robot must sense continuously and revise its motion as the world changes beneath it.</p>
+<p>These requirements are what force the split into two horizons. A <strong>global planner</strong> reasons over the whole map to find a route from start to goal — a path that is complete (it will find a route if one exists) and efficient, but computed against the static map and therefore ignorant of the pedestrian who just appeared. A <strong>local planner</strong>, more precisely a <strong>controller</strong>, reasons over a small window around the robot, turning the next stretch of the global path into actual velocity commands while dodging obstacles the global planner never saw. When both fail — the robot is boxed in, or its estimate has degraded — a third element, <strong>recovery behaviours</strong>, attempts to restore a workable situation. Nav2 is, in essence, a principled orchestration of these three.</p>
+</section>
+<section id="the-nav2-architecture" class="level2" data-number="11.3">
+<h2 data-number="11.3" class="anchored" data-anchor-id="the-nav2-architecture"><span class="header-section-number">11.3</span> The Nav2 architecture</h2>
+<p>Nav2 is organized as a set of independent nodes, called <em>servers</em>, each responsible for one capability and each exposing its capability through the ROS 2 <strong>action</strong> interface introduced in <a href="05-nodes-topics-services-actions.html" class="quarto-xref"><span>Chapter 5</span></a>. Actions are the right communication primitive here because navigation tasks are long-running, provide continuous feedback, and must be cancellable — precisely the properties actions were designed for. The servers are coordinated by a top-level navigator that decides, moment to moment, which of them to invoke. <a href="#fig-nav2-arch" class="quarto-xref">Figure&nbsp;<span>11.1</span></a> shows how these servers relate.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Component</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>BT Navigator</strong></td>
+<td>Orchestrates the whole task by executing a behaviour tree</td>
+</tr>
+<tr class="even">
+<td><strong>Planner server</strong></td>
+<td>Computes a global path over the map (global planning)</td>
+</tr>
+<tr class="odd">
+<td><strong>Controller server</strong></td>
+<td>Follows the path and avoids obstacles (local control)</td>
+</tr>
+<tr class="even">
+<td><strong>Behaviour server</strong></td>
+<td>Runs recovery behaviours when navigation stalls</td>
+</tr>
+<tr class="odd">
+<td><strong>Smoother server</strong></td>
+<td>Refines a raw global path into a smoother one</td>
+</tr>
+<tr class="even">
+<td><strong>Waypoint follower</strong></td>
+<td>Sequences navigation through an ordered list of goals</td>
+</tr>
+</tbody>
+</table>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div id="fig-nav2-arch" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-nav2-arch-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div>
+<pre class="mermaid mermaid-js" data-label="fig-nav2-arch">%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '16px'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 60, 'rankSpacing': 70, 'diagramPadding': 16, 'padding': 14, 'useMaxWidth': true}}}%%
+flowchart TD
+  BT["BT Navigator&lt;br/&gt;&lt;small&gt;behaviour tree&lt;/small&gt;"]:::ctrl --&gt; PL["Planner server&lt;br/&gt;&lt;small&gt;global path&lt;/small&gt;"]:::think
+  BT --&gt; CT["Controller server&lt;br/&gt;&lt;small&gt;local control&lt;/small&gt;"]:::think
+  BT --&gt; RC["Behaviour server&lt;br/&gt;&lt;small&gt;recovery&lt;/small&gt;"]:::decide
+  CM["Costmaps&lt;br/&gt;&lt;small&gt;global + local&lt;/small&gt;"]:::sense --&gt; PL
+  CM --&gt; CT
+  CT --&gt; CMD["Velocity commands&lt;br/&gt;&lt;small&gt;/cmd_vel&lt;/small&gt;"]:::act
+  classDef sense fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20,stroke-width:2px;
+  classDef think fill:#E3F2FD,stroke:#1565C0,color:#0D47A1,stroke-width:2px;
+  classDef decide fill:#FFF8E1,stroke:#F9A825,color:#E65100,stroke-width:2px;
+  classDef act fill:#FFE0B2,stroke:#EF6C00,color:#E65100,stroke-width:2px;
+  classDef ctrl fill:#F3E5F5,stroke:#7B1FA2,color:#4A148C,stroke-width:2px;
+</pre>
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-nav2-arch-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;11.1: The Nav2 architecture: a behaviour-tree navigator orchestrates planning, control, and recovery over layered costmaps.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The <strong>BT Navigator</strong> is the brain of the stack. Rather than hard-coding the logic “plan a path, then follow it, and if that fails, recover,” Nav2 expresses that logic as a <strong>behaviour tree</strong> — a structured, inspectable representation of a decision policy that is the subject of <a href="13-behavior-trees-planning.html" class="quarto-xref"><span>Chapter 13</span></a>. For the purposes of this chapter it suffices to know that the behaviour tree is what calls the planner to get a path, hands that path to the controller to follow, monitors for failure, and triggers recoveries when needed; because the policy is data rather than code, it can be modified without recompiling anything. This is a deliberate forward reference: the same behaviour-tree machinery studied abstractly in <a href="13-behavior-trees-planning.html" class="quarto-xref"><span>Chapter 13</span></a> is, in Nav2, doing real work.</p>
+<p>The <strong>planner server</strong> and <strong>controller server</strong> implement the two horizons described above, and each is a <em>plugin host</em>: the actual algorithm is a plugin, so one can swap the global planner or the local controller without changing the surrounding stack. The <strong>behaviour server</strong> hosts the recovery behaviours — typically <em>clear costmap</em> (discard stale obstacle data), <em>spin</em> (rotate in place to re-sense the surroundings), <em>back up</em> (reverse a short distance), and <em>wait</em> (pause for a transient obstruction to pass). The <strong>smoother</strong> and <strong>waypoint follower</strong> are conveniences: the former makes paths less jagged, the latter drives a sequence of goals in order, which is exactly what the patrol project requires.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Why this matters">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Why this matters
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The plugin-and-server architecture is the reason Nav2 is used across robots as different as warehouse transports and research rovers. Because the global planner, the local controller, the recovery behaviours, and even the orchestrating behaviour tree are all replaceable parts behind stable interfaces, adapting Nav2 to a new robot is largely a matter of configuration and selective replacement rather than rewriting a navigation system from scratch.</p>
+</div>
+</div>
+</section>
+<section id="global-versus-local-planning" class="level2" data-number="11.4">
+<h2 data-number="11.4" class="anchored" data-anchor-id="global-versus-local-planning"><span class="header-section-number">11.4</span> Global versus local planning</h2>
+<p>The division between global and local planning is worth making concrete, because most navigation tuning consists of getting the two to cooperate.</p>
+<p>The <strong>global planner</strong> operates on the full static costmap (below) and searches for a path from the robot’s current cell to the goal cell. It treats the problem as a graph search over the grid: cells are nodes, adjacent cells are connected by edges, and the planner finds a minimum-cost sequence of cells from start to goal. It runs relatively infrequently — when a new goal arrives, and again if the robot deviates too far from the path or the path becomes blocked — and it guarantees that if a route exists on the known map, one will be found. What it cannot do is react quickly: it plans against the map, not against this instant’s sensor readings.</p>
+<p>The <strong>controller</strong> (local planner) operates on a small, robot-centred <em>local costmap</em> that is continuously refreshed from live sensor data. Its job is to produce the velocity command — for a differential-drive robot, a forward speed and a turn rate — that best advances the robot along the global path <em>right now</em> while staying clear of obstacles currently in view and respecting the robot’s kinematic limits. It runs fast, typically 10–20 Hz, closing a tight sense–act loop. A common controller, DWB (a Dynamic Window approach), does this by sampling many candidate velocity commands, simulating the short trajectory each would produce, scoring those trajectories against multiple criteria (progress along the path, distance from obstacles, alignment with the goal), and executing the command whose trajectory scores best.</p>
+<p>The cooperation, then, is this: the global planner supplies a route that is correct in the large but blind to the immediate; the controller supplies motion that is correct in the immediate but follows, rather than second-guesses, the global route. When a new obstacle blocks the global path outright, the controller cannot resolve it alone, and the behaviour tree requests a fresh global plan around the obstruction. Understanding which component is responsible for a given behaviour is the key diagnostic skill in navigation, and it maps directly onto the sense–think–act failure analysis of <a href="01-what-is-a-robot.html" class="quarto-xref"><span>Chapter 1</span></a>.</p>
+</section>
+<section id="path-planning-algorithms" class="level2" data-number="11.5">
+<h2 data-number="11.5" class="anchored" data-anchor-id="path-planning-algorithms"><span class="header-section-number">11.5</span> Path-planning algorithms</h2>
+<p>Global planning rests on classical graph search, and two algorithms — Dijkstra’s algorithm and A* — are worth understanding precisely, because Nav2’s default grid planners are built on them and because their difference illustrates a general principle in search.</p>
+<p>Model the costmap as a graph in which each free cell is a node and each node is connected to its neighbours. Moving from one cell to an adjacent one incurs a <strong>cost</strong> — nominally the distance travelled, but inflated near obstacles (below) so that routes hugging walls cost more than routes through open space. For any node <span class="math inline">\(n\)</span>, let <span class="math inline">\(g(n)\)</span> denote the cost of the cheapest path found so far from the start to <span class="math inline">\(n\)</span>. Planning is the search for the goal node that minimizes total path cost.</p>
+<p><strong>Dijkstra’s algorithm</strong> finds the minimum-cost path by expanding nodes in order of increasing <span class="math inline">\(g(n)\)</span>. It maintains a frontier of discovered-but-unexpanded nodes, always expands the frontier node with the smallest <span class="math inline">\(g\)</span>, and relaxes its neighbours — updating a neighbour’s <span class="math inline">\(g\)</span> whenever a cheaper route to it is found. Because it always expands the cheapest node first, the first time it reaches the goal it has found the optimal path. Its weakness is that it is <em>uninformed</em>: it expands outward from the start uniformly in all directions, exploring many cells that lead away from the goal, which is wasteful on a large map.</p>
+<p><strong>A*</strong> repairs this by adding a <strong>heuristic</strong> <span class="math inline">\(h(n)\)</span>, an estimate of the remaining cost from <span class="math inline">\(n\)</span> to the goal. Instead of expanding the node with the smallest <span class="math inline">\(g(n)\)</span>, A* expands the node with the smallest</p>
+<p><span class="math display">\[
+f(n) = g(n) + h(n),
+\]</span></p>
+<p>the estimated total cost of a path <em>through</em> <span class="math inline">\(n\)</span>. The <span class="math inline">\(g(n)\)</span> term keeps the search honest about cost incurred so far; the <span class="math inline">\(h(n)\)</span> term biases expansion toward the goal, so the search reaches for the goal rather than spreading blindly. On a grid, <span class="math inline">\(h(n)\)</span> is typically the straight-line (Euclidean) distance from <span class="math inline">\(n\)</span> to the goal, or the octile distance when diagonal moves are allowed.</p>
+<p>The guarantee that A* still returns an optimal path depends on a property of the heuristic.</p>
+<div class="callout callout-style-default callout-important callout-titled" title="Admissibility">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Important</span>Admissibility
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>A heuristic <span class="math inline">\(h(n)\)</span> is <strong>admissible</strong> if it never overestimates the true remaining cost: <span class="math inline">\(h(n) \le h^*(n)\)</span>, where <span class="math inline">\(h^*(n)\)</span> is the actual cost of the cheapest path from <span class="math inline">\(n\)</span> to the goal. With an admissible heuristic, A* is guaranteed to find an optimal path. Straight-line distance is admissible because no route can be shorter than the straight line, which is why it is the standard choice. If <span class="math inline">\(h(n) = 0\)</span> for every node, A* expands exactly as Dijkstra’s algorithm does — Dijkstra is A* with no heuristic — which shows the two as endpoints of one family: the more informative the (still admissible) heuristic, the fewer nodes A* expands to find the same optimal path.</p>
+</div>
+</div>
+<p>In Nav2, the default <code>NavFn</code> planner computes such a grid path (using Dijkstra’s algorithm by default, or A* when configured), and the newer Smac planners extend the same search to account for the robot’s turning constraints, producing paths a car-like or differential-drive robot can actually follow. The essential mental model, though, is the one above: search the costmap graph for a least-cost route, using a heuristic to focus the effort.</p>
+</section>
+<section id="costmaps" class="level2" data-number="11.6">
+<h2 data-number="11.6" class="anchored" data-anchor-id="costmaps"><span class="header-section-number">11.6</span> Costmaps</h2>
+<p>Both planning horizons operate not on the raw occupancy grid of <a href="10-localization-mapping-slam.html" class="quarto-xref"><span>Chapter 10</span></a> but on a <strong>costmap</strong> — a grid that assigns each cell a traversal cost rather than a mere occupied/free label. The costmap is where the robot’s <em>physical size</em> and its <em>safety margin</em> enter planning, and Nav2 builds it as a stack of independent <strong>layers</strong>, each contributing information, combined into the final cost grid.</p>
+<ul>
+<li>The <strong>static layer</strong> loads the map produced by SLAM (<a href="10-localization-mapping-slam.html" class="quarto-xref"><span>Chapter 10</span></a>). It contributes the permanent structure — walls, fixed furniture — and is essentially the saved occupancy grid.</li>
+<li>The <strong>obstacle layer</strong> (and its 3D-aware sibling, the voxel layer) marks obstacles detected <em>live</em> by the robot’s sensors, and clears them again when sensors show the space is now free. This is the layer through which a person stepping into a corridor becomes visible to the planner.</li>
+<li>The <strong>inflation layer</strong> grows every obstacle by a margin, assigning cells near obstacles a high cost that decays with distance. This is what keeps the robot from planning paths that graze walls, and it is the single most important costmap parameter to understand.</li>
+</ul>
+<p>Inflation deserves elaboration because it encodes the robot’s geometry into the map. The robot is not a point; it has a radius. If the planner treated it as a point on the raw map, it would happily route the robot’s centre along a wall, driving its body into the wall. The inflation layer solves this by expanding obstacles. Within the robot’s <em>inscribed radius</em> of any obstacle, a cell is marked lethal — placing the robot’s centre there guarantees a collision. Beyond that, cost decays smoothly with distance <span class="math inline">\(d\)</span> from the obstacle, commonly as</p>
+<p><span class="math display">\[
+c(d) = (c_{\text{inscribed}} - 1)\, e^{-\gamma\,(d - r_{\text{inscribed}})},
+\]</span></p>
+<p>where <span class="math inline">\(r_{\text{inscribed}}\)</span> is the inscribed radius and <span class="math inline">\(\gamma\)</span> is a tunable decay rate. The effect is a gradient of caution around every obstacle: paths may pass near walls when necessary but pay a cost for doing so, so the planner prefers the middle of a corridor and squeezes close only when it must. The <code>inflation_radius</code> (how far the cost extends) and <code>cost_scaling_factor</code> (the decay rate <span class="math inline">\(\gamma\)</span>) are the two knobs that trade off between hugging obstacles to find shorter routes and keeping a wide, conservative berth.</p>
+<p>Nav2 maintains two costmaps with different layer configurations: a <strong>global costmap</strong> covering the whole map for the global planner, and a <strong>local costmap</strong>, a small window that scrolls with the robot and is refreshed rapidly from sensors, for the controller. The exercises ask you to tune both.</p>
+</section>
+<section id="launching-nav2" class="level2" data-number="11.7">
+<h2 data-number="11.7" class="anchored" data-anchor-id="launching-nav2"><span class="header-section-number">11.7</span> Launching Nav2</h2>
+<p>Bringing up navigation requires three things running together: the simulation, localization against a saved map (AMCL, from <a href="10-localization-mapping-slam.html" class="quarto-xref"><span>Chapter 10</span></a>) so the robot knows where it is, and the Nav2 servers themselves. The <code>nav2_bringup</code> package provides launch files for each; in practice they are combined.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Terminal 1: simulation (from Chapter 6)</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">ros2</span> launch ch06_sim_robot world.launch.py</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Terminal 2: localization against the map saved in Chapter 10</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">ros2</span> launch nav2_bringup localization_launch.py <span class="dt">\</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  map:=<span class="va">$HOME</span>/maps/my_world.yaml use_sim_time:=true</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Terminal 3: the Nav2 navigation servers</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="ex">ros2</span> launch nav2_bringup navigation_launch.py use_sim_time:=true</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>As with SLAM, <code>use_sim_time:=true</code> is mandatory in simulation so that every node shares the simulator’s clock. Open RViz with the Nav2 configuration; set the robot’s initial pose with the <strong>2D Pose Estimate</strong> tool so AMCL can localize; then use the <strong>Nav2 Goal</strong> tool to click a destination. The robot should plan a path (drawn on the map), begin driving, and steer around any obstacles it encounters. Sending goals by clicking is the right way to confirm the stack works. The remainder of the chapter is about issuing goals from code, which is what a real autonomous behaviour requires.</p>
+</section>
+<section id="sending-goals-programmatically" class="level2" data-number="11.8">
+<h2 data-number="11.8" class="anchored" data-anchor-id="sending-goals-programmatically"><span class="header-section-number">11.8</span> Sending goals programmatically</h2>
+<p>Clicking goals in RViz exercises the stack but does not constitute autonomy; a robot that navigates itself must issue its own goals in response to its own logic. Nav2 exposes this through the action interface: the BT Navigator advertises a <code>NavigateToPose</code> action (and <code>NavigateThroughPoses</code> and <code>FollowWaypoints</code> for multi-goal missions). A client node sends a goal pose, receives periodic feedback such as distance remaining, and is notified when the task succeeds, fails, or is cancelled — the standard action lifecycle of <a href="05-nodes-topics-services-actions.html" class="quarto-xref"><span>Chapter 5</span></a>.</p>
+<p>One can use the raw <code>rclpy</code> action client directly, but Nav2 ships a thin, readable wrapper, <code>nav2_simple_commander</code>, that removes the boilerplate and expresses navigation intent at the level a behaviour author cares about. Its <code>BasicNavigator</code> class is used throughout the project. A minimal go-to-goal node looks as follows.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> rclpy</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> geometry_msgs.msg <span class="im">import</span> PoseStamped</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nav2_simple_commander.robot_navigator <span class="im">import</span> BasicNavigator, TaskResult</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> make_pose(navigator: BasicNavigator, x: <span class="bu">float</span>, y: <span class="bu">float</span>, yaw_z: <span class="bu">float</span>, yaw_w: <span class="bu">float</span>) <span class="op">-&gt;</span> PoseStamped:</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Build a PoseStamped in the map frame, stamped with the current time."""</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    pose <span class="op">=</span> PoseStamped()</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    pose.header.frame_id <span class="op">=</span> <span class="st">"map"</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    pose.header.stamp <span class="op">=</span> navigator.get_clock().now().to_msg()</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    pose.pose.position.x <span class="op">=</span> x</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    pose.pose.position.y <span class="op">=</span> y</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    pose.pose.orientation.z <span class="op">=</span> yaw_z   <span class="co"># quaternion; see Chapter 3 for orientation</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    pose.pose.orientation.w <span class="op">=</span> yaw_w</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pose</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main() <span class="op">-&gt;</span> <span class="va">None</span>:</span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>    rclpy.init()</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>    navigator <span class="op">=</span> BasicNavigator()</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Wait until all Nav2 servers are up and localization is active.</span></span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>    navigator.waitUntilNav2Active()</span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>    goal <span class="op">=</span> make_pose(navigator, x<span class="op">=</span><span class="fl">2.0</span>, y<span class="op">=</span><span class="fl">1.0</span>, yaw_z<span class="op">=</span><span class="fl">0.0</span>, yaw_w<span class="op">=</span><span class="fl">1.0</span>)</span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>    navigator.goToPose(goal)</span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Poll for feedback until the task finishes.</span></span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> <span class="kw">not</span> navigator.isTaskComplete():</span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>        feedback <span class="op">=</span> navigator.getFeedback()</span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> feedback:</span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>            remaining <span class="op">=</span> feedback.distance_remaining</span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>            navigator.get_logger().info(<span class="ss">f"distance remaining: </span><span class="sc">{</span>remaining<span class="sc">:.2f}</span><span class="ss"> m"</span>)</span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>    result <span class="op">=</span> navigator.getResult()</span>
+<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> result <span class="op">==</span> TaskResult.SUCCEEDED:</span>
+<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a>        navigator.get_logger().info(<span class="st">"goal reached"</span>)</span>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a>    <span class="cf">elif</span> result <span class="op">==</span> TaskResult.CANCELED:</span>
+<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a>        navigator.get_logger().info(<span class="st">"navigation canceled"</span>)</span>
+<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>        navigator.get_logger().info(<span class="st">"navigation failed"</span>)</span>
+<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a>    rclpy.shutdown()</span>
+<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Three points about this node generalize to every navigation client. First, <code>waitUntilNav2Active()</code> blocks until the servers are ready; sending a goal before the stack is up is a frequent early mistake. Second, the goal is a <code>PoseStamped</code> in the <code>map</code> frame — the frame anchored by localization — so the goal means a fixed place in the world, not a place relative to the robot. Third, the loop over <code>isTaskComplete()</code> is where a real behaviour lives: because feedback arrives continuously and the task is cancellable, the node can react to circumstances — abandon a goal that is taking too long, pre-empt it when a higher-priority task appears — which is exactly the kind of decision logic developed in <a href="12-reflexes-state-machines.html" class="quarto-xref"><span>Chapter 12</span></a> and <a href="13-behavior-trees-planning.html" class="quarto-xref"><span>Chapter 13</span></a>.</p>
+<p>For a mission of several goals, <code>nav2_simple_commander</code> offers <code>followWaypoints</code>, which drives an ordered list of poses in turn:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>waypoints <span class="op">=</span> [</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    make_pose(navigator, <span class="fl">2.0</span>, <span class="fl">1.0</span>, <span class="fl">0.0</span>, <span class="fl">1.0</span>),</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    make_pose(navigator, <span class="fl">2.0</span>, <span class="op">-</span><span class="fl">1.5</span>, <span class="fl">0.0</span>, <span class="fl">1.0</span>),</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    make_pose(navigator, <span class="op">-</span><span class="fl">1.0</span>, <span class="op">-</span><span class="fl">1.5</span>, <span class="fl">0.0</span>, <span class="fl">1.0</span>),</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>]</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>navigator.followWaypoints(waypoints)</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="cf">while</span> <span class="kw">not</span> navigator.isTaskComplete():</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    feedback <span class="op">=</span> navigator.getFeedback()  <span class="co"># reports the current waypoint index</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>This is the primitive behind the patrol in the project below.</p>
+</section>
+<section id="hands-on-project-autonomous-go-to-goal-and-patrol" class="level2" data-number="11.9">
+<h2 data-number="11.9" class="anchored" data-anchor-id="hands-on-project-autonomous-go-to-goal-and-patrol"><span class="header-section-number">11.9</span> Hands-on project: autonomous go-to-goal and patrol</h2>
+<p>This project assembles a complete autonomous navigation behaviour on top of the map built in <a href="10-localization-mapping-slam.html" class="quarto-xref"><span>Chapter 10</span></a>. The companion code is in <code>code/ch11-nav2/</code>, which contains the bringup launch files, tuned global and local costmap parameter files, and the two navigation nodes described here.</p>
+<p><strong>Part 1 — Go to a goal, autonomously.</strong> Bring up the simulation, AMCL localization against your saved map, and the Nav2 servers, all with <code>use_sim_time:=true</code>. Set the initial pose in RViz. Then run the go-to-goal node above, with a goal pose you have chosen from the map. Confirm that the robot plans a path, follows it, and arrives; watch the distance-remaining feedback stream in the terminal. This validates the full stack under program control rather than mouse control.</p>
+<p><strong>Part 2 — Avoid a dynamic obstacle.</strong> With the robot en route to a goal, introduce an obstacle that was not present when the map was built — spawn a box in Gazebo, or place a simulated pedestrian, directly on the planned path. Observe the sequence: the obstacle appears in the local costmap’s obstacle layer; the controller first attempts to steer around it locally; and if it blocks the route entirely, the behaviour tree requests a new global plan that routes around it. Note which component handled the avoidance, and relate it to the global-versus-local division above. If the robot becomes stuck, watch the recovery behaviours — clearing the costmap, spinning to re-sense — trigger in sequence.</p>
+<p><strong>Part 3 — Multi-waypoint patrol.</strong> Extend the node into a continuous patrol. Define an ordered list of waypoints that form a loop through the environment, and use <code>followWaypoints</code> to drive them; when the list is exhausted, start again, so the robot patrols indefinitely. A compact patrol loop is:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> patrol(navigator: BasicNavigator, waypoints: <span class="bu">list</span>[PoseStamped]) <span class="op">-&gt;</span> <span class="va">None</span>:</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Drive the waypoint loop repeatedly until interrupted."""</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    lap <span class="op">=</span> <span class="dv">0</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> rclpy.ok():</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>        lap <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>        navigator.get_logger().info(<span class="ss">f"starting patrol lap </span><span class="sc">{</span>lap<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>        navigator.followWaypoints(waypoints)</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>        <span class="cf">while</span> <span class="kw">not</span> navigator.isTaskComplete():</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>            feedback <span class="op">=</span> navigator.getFeedback()</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> feedback:</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>                idx <span class="op">=</span> feedback.current_waypoint</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>                navigator.get_logger().info(<span class="ss">f"heading to waypoint </span><span class="sc">{</span>idx<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> navigator.getResult() <span class="op">!=</span> TaskResult.SUCCEEDED:</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>            navigator.get_logger().warn(<span class="st">"lap did not complete cleanly; retrying"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Run the patrol and then reintroduce the dynamic obstacle from Part 2 while a lap is in progress, confirming that obstacle avoidance and multi-goal sequencing operate together. The result — a robot that repeatedly traverses a route of its own accord, handling obstacles it was never told about — is a genuine autonomous behaviour, and a direct realization of the sense–think–act loop with which the book began.</p>
+</section>
+<section id="exercises" class="level2" data-number="11.10">
+<h2 data-number="11.10" class="anchored" data-anchor-id="exercises"><span class="header-section-number">11.10</span> Exercises</h2>
+<ol type="1">
+<li>⭐ Send the robot to the same goal twice: once with the <strong>Nav2 Goal</strong> tool in RViz and once with the go-to-goal node. Confirm the behaviour is identical, and explain what the RViz tool is doing in terms of the action interface the node uses directly.</li>
+<li>⭐⭐ Reduce the <code>inflation_radius</code> and then increase it substantially, replanning a route through a narrow passage after each change. Describe how the chosen path changes and explain the result using the inflation cost function <span class="math inline">\(c(d)\)</span>; identify a value that is too small (unsafe) and one that is too large (unable to traverse the passage).</li>
+<li>⭐⭐ Configure the global planner to use A* with a straight-line heuristic and then with no heuristic (Dijkstra’s algorithm). For a long route, compare the number of cells expanded and the resulting path. Explain the difference in expanded cells using the notion of an admissible heuristic, and confirm that both paths have the same cost.</li>
+<li>⭐⭐⭐ Extend the patrol node so that, on detecting an obstacle that blocks a waypoint for longer than a fixed timeout, it cancels the current goal, skips to the next waypoint, and records the skipped one for a retry at the end of the lap. Describe how you used action feedback and cancellation to implement this, and argue why this decision logic belongs in your node rather than inside Nav2.</li>
+</ol>
+</section>
+<section id="beyond-the-default-stack" class="level2" data-number="11.11">
+<h2 data-number="11.11" class="anchored" data-anchor-id="beyond-the-default-stack"><span class="header-section-number">11.11</span> Beyond the default stack</h2>
+<p>The stack configured in this chapter uses Nav2’s default plugins, but every component is replaceable, and serious deployments exploit that. The grid planners can be swapped for the <strong>Smac</strong> planners, which respect a robot’s turning radius and are essential for car-like platforms that cannot turn in place. The DWB controller can be replaced by a <strong>Model Predictive Path Integral</strong> controller for smoother, more anticipatory motion. And because the orchestrating logic is a behaviour tree, the navigation policy itself — when to replan, which recoveries to attempt and in what order, how to handle a persistently blocked goal — can be edited as a tree rather than as code. That behaviour tree is the bridge to the next part of the book: the decision-making machinery that turns a collection of capabilities into coherent, goal-directed behaviour, developed in <a href="12-reflexes-state-machines.html" class="quarto-xref"><span>Chapter 12</span></a> and <a href="13-behavior-trees-planning.html" class="quarto-xref"><span>Chapter 13</span></a>.</p>
+</section>
+<section id="summary" class="level2" data-number="11.12">
+<h2 data-number="11.12" class="anchored" data-anchor-id="summary"><span class="header-section-number">11.12</span> Summary</h2>
+<p>Autonomous navigation moves a robot safely and feasibly from its pose to a goal pose in a changing environment, and it decomposes across time horizons: a global planner finds a route over the whole map, a local controller turns that route into moment-to-moment velocity commands while dodging live obstacles, and recovery behaviours intervene when both stall. Nav2 realizes this as a set of plugin-hosting servers — planner, controller, behaviour, smoother, waypoint follower — orchestrated by a behaviour-tree navigator, all communicating through the action interface of <a href="05-nodes-topics-services-actions.html" class="quarto-xref"><span>Chapter 5</span></a>. Global planning is graph search over a costmap: Dijkstra’s algorithm expands cells by cost <span class="math inline">\(g(n)\)</span>, while A* focuses the search with a heuristic, expanding by <span class="math inline">\(f(n) = g(n) + h(n)\)</span>, and returns an optimal path whenever the heuristic is admissible. Costmaps are built as layers — static, obstacle, and inflation — with inflation encoding the robot’s size and safety margin as a cost that decays with distance from obstacles. Goals are issued programmatically through the Nav2 action interface, most conveniently via <code>nav2_simple_commander</code>, enabling autonomous go-to-goal, dynamic obstacle avoidance, and multi-waypoint patrol. With navigation in place atop the localization and mapping of <a href="10-localization-mapping-slam.html" class="quarto-xref"><span>Chapter 10</span></a>, the robot can act purposefully in the world; what remains is to decide <em>what</em> it should do, the subject of the chapters on decision-making that follow.</p>
+<p><strong>Key terms:</strong> autonomous navigation, Nav2, global planner, local planner, controller, behaviour tree, BT navigator, planner server, controller server, recovery behaviour, Dijkstra’s algorithm, A*, cost <span class="math inline">\(g(n)\)</span>, heuristic <span class="math inline">\(h(n)\)</span>, admissible heuristic, costmap, static layer, obstacle layer, inflation layer, action interface, nav2_simple_commander, waypoint follower.</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../chapters/10-localization-mapping-slam.html" class="pagination-link" aria-label="Localization and Mapping (SLAM)">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Localization and Mapping (SLAM)</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../chapters/12-reflexes-state-machines.html" class="pagination-link" aria-label="From Reflexes to State Machines">
+        <span class="nav-page-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">From Reflexes to State Machines</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/your-username/book/edit/main/chapters/11-autonomous-navigation-nav2.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/your-username/book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>

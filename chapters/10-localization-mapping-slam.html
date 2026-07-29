@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.38">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>10&nbsp; Localization and Mapping (SLAM) – Building Intelligent Robots</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../chapters/11-autonomous-navigation-nav2.html" rel="next">
+<link href="../chapters/09-sensor-fusion-state-estimation.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-67d0cd22cf25cf1028e4887fff0a232d.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../styles.css">
+</head>
+
+<body class="nav-sidebar docked quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/10-localization-mapping-slam.html">Part IV — Navigation: Moving with Purpose</a></li><li class="breadcrumb-item"><a href="../chapters/10-localization-mapping-slam.html"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Localization and Mapping (SLAM)</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Building Intelligent Robots</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/your-username/book" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <div class="dropdown">
+      <a href="" title="Download" id="quarto-navigation-tool-dropdown-0" class="quarto-navigation-tool dropdown-toggle px-1" data-bs-toggle="dropdown" aria-expanded="false" role="link" aria-label="Download"><i class="bi bi-download"></i></a>
+      <ul class="dropdown-menu" aria-labelledby="quarto-navigation-tool-dropdown-0">
+          <li>
+            <a class="dropdown-item sidebar-tools-main-item" href="../Building-Intelligent-Robots.pdf">
+              <i class="bi bi-file-pdf pe-1"></i>
+            Download PDF
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item sidebar-tools-main-item" href="../Building-Intelligent-Robots.epub">
+              <i class="bi bi-journal pe-1"></i>
+            Download ePub
+            </a>
+          </li>
+      </ul>
+    </div>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part I — Foundations</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/01-what-is-a-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">What Is a Robot, Really?</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/02-anatomy-of-a-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Anatomy of a Robot: Sensors, Actuators, and Compute</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/03-the-math-you-need.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">The Math You Actually Need</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part II — ROS 2: The Robot’s Nervous System</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/04-getting-started-ros2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Getting Started with ROS 2</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/05-nodes-topics-services-actions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Nodes, Topics, Services, and Actions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/06-describing-simulating-robots.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Describing and Simulating a Robot</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part III — Perception: Giving Robots Senses</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/07-computer-vision.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Computer Vision for Robots</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/08-deep-learning-object-detection.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Deep Learning for Perception: Object Detection</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/09-sensor-fusion-state-estimation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Sensor Fusion and State Estimation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part IV — Navigation: Moving with Purpose</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/10-localization-mapping-slam.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Localization and Mapping (SLAM)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/11-autonomous-navigation-nav2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Autonomous Navigation with Nav2</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part V — Decision-Making: The Robot’s Brain</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/12-reflexes-state-machines.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">From Reflexes to State Machines</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/13-behavior-trees-planning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Behaviour Trees and Task Planning</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part VI — Learning: Robots That Improve</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/14-machine-learning-foundations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Machine Learning Foundations for Robotics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/15-reinforcement-learning-control.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Reinforcement Learning for Robot Control</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part VII — The Frontier: Modern AI-Powered Robots</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-7" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/16-language-llm-vlm-agents.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Language and Robots: LLM &amp; VLM Agents</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/17-capstone-intelligent-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Capstone: Build a Complete Intelligent Robot</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="false">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-8" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/a-setup-troubleshooting.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Environment Setup &amp; Troubleshooting</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/b-python-linux-refresher.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Python &amp; Linux Refresher</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/c-math-reference.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Math Reference</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/d-sim-to-real-hardware.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">From Simulation to Real Hardware</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/e-where-to-go-next.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Where to Go Next</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#introduction" id="toc-introduction" class="nav-link active" data-scroll-target="#introduction"><span class="header-section-number">10.1</span> Introduction</a></li>
+  <li><a href="#the-localization-problem" id="toc-the-localization-problem" class="nav-link" data-scroll-target="#the-localization-problem"><span class="header-section-number">10.2</span> The localization problem</a></li>
+  <li><a href="#map-representations" id="toc-map-representations" class="nav-link" data-scroll-target="#map-representations"><span class="header-section-number">10.3</span> Map representations</a></li>
+  <li><a href="#the-chicken-and-egg-problem-of-slam" id="toc-the-chicken-and-egg-problem-of-slam" class="nav-link" data-scroll-target="#the-chicken-and-egg-problem-of-slam"><span class="header-section-number">10.4</span> The chicken-and-egg problem of SLAM</a></li>
+  <li><a href="#front-end-back-end-and-loop-closure" id="toc-front-end-back-end-and-loop-closure" class="nav-link" data-scroll-target="#front-end-back-end-and-loop-closure"><span class="header-section-number">10.5</span> Front-end, back-end, and loop closure</a></li>
+  <li><a href="#slam-in-ros-2-with-slam_toolbox" id="toc-slam-in-ros-2-with-slam_toolbox" class="nav-link" data-scroll-target="#slam-in-ros-2-with-slam_toolbox"><span class="header-section-number">10.6</span> SLAM in ROS 2 with <code>slam_toolbox</code></a></li>
+  <li><a href="#saving-and-loading-maps" id="toc-saving-and-loading-maps" class="nav-link" data-scroll-target="#saving-and-loading-maps"><span class="header-section-number">10.7</span> Saving and loading maps</a></li>
+  <li><a href="#localization-with-amcl" id="toc-localization-with-amcl" class="nav-link" data-scroll-target="#localization-with-amcl"><span class="header-section-number">10.8</span> Localization with AMCL</a></li>
+  <li><a href="#hands-on-project-map-and-localize" id="toc-hands-on-project-map-and-localize" class="nav-link" data-scroll-target="#hands-on-project-map-and-localize"><span class="header-section-number">10.9</span> Hands-on project: map and localize</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">10.10</span> Exercises</a></li>
+  <li><a href="#beyond-2d-grid-slam" id="toc-beyond-2d-grid-slam" class="nav-link" data-scroll-target="#beyond-2d-grid-slam"><span class="header-section-number">10.11</span> Beyond 2D grid SLAM</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">10.12</span> Summary</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/your-username/book/edit/main/chapters/10-localization-mapping-slam.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/your-username/book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/10-localization-mapping-slam.html">Part IV — Navigation: Moving with Purpose</a></li><li class="breadcrumb-item"><a href="../chapters/10-localization-mapping-slam.html"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Localization and Mapping (SLAM)</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-slam" class="quarto-section-identifier"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Localization and Mapping (SLAM)</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-tip callout-titled" title="Learning objectives">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Learning objectives
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>By the end of this chapter you will be able to:</p>
+<ul>
+<li>State the localization problem precisely and explain why it is fundamentally probabilistic.</li>
+<li>Describe the occupancy grid map and interpret the values a robot stores in it.</li>
+<li>Explain the chicken-and-egg intuition of SLAM and how a single estimation procedure resolves it.</li>
+<li>Distinguish the front-end and back-end of a modern SLAM system and explain the role of loop closure.</li>
+<li>Build and save a map of a simulated environment with <code>slam_toolbox</code>.</li>
+<li>Localize a robot within a known map using AMCL, and explain the Monte Carlo localization idea that underlies it.</li>
+</ul>
+</div>
+</div>
+<section id="introduction" class="level2" data-number="10.1">
+<h2 data-number="10.1" class="anchored" data-anchor-id="introduction"><span class="header-section-number">10.1</span> Introduction</h2>
+<p>A mobile robot cannot act purposefully in a space it does not understand. Every task treated in the remainder of this book — navigating to a goal (<a href="11-autonomous-navigation-nav2.html" class="quarto-xref"><span>Chapter 11</span></a>), patrolling a building, retrieving an object — presupposes that the robot can answer two questions: <em>what does the world around me look like?</em> and <em>where am I within it?</em> This chapter is concerned with those two questions and, crucially, with the fact that they are entangled: a robot usually cannot answer one without the other.</p>
+<p>The chapter builds directly on the state-estimation material of <a href="09-sensor-fusion-state-estimation.html" class="quarto-xref"><span>Chapter 9</span></a>. There we established that sensor measurements are noisy and that the disciplined response is to maintain a <em>belief</em> — a probability distribution over the quantity of interest — and to update it as prediction and measurement arrive. Localization applies exactly that machinery to the robot’s pose, and mapping extends it to the environment. The probabilistic vocabulary introduced in <a href="03-the-math-you-need.html" class="quarto-xref"><span>Chapter 3</span></a> and <a href="09-sensor-fusion-state-estimation.html" class="quarto-xref"><span>Chapter 9</span></a> — prior, likelihood, posterior, and the predict–correct loop — is used throughout, so a reader who is unsure of those terms should revisit them before proceeding.</p>
+<p>We develop the ideas in the order in which they build on one another: first localization against a <em>known</em> map, then the representation of maps themselves, then Simultaneous Localization and Mapping (SLAM), which drops the assumption that a map is given. We then turn to practice, running the <code>slam_toolbox</code> package to build a map of a simulated world, saving that map to disk, and finally localizing within it using AMCL. The running example remains the simulated wheeled differential-drive robot in Gazebo and RViz introduced in earlier chapters.</p>
+</section>
+<section id="the-localization-problem" class="level2" data-number="10.2">
+<h2 data-number="10.2" class="anchored" data-anchor-id="the-localization-problem"><span class="header-section-number">10.2</span> The localization problem</h2>
+<p>Suppose, for the moment, that the robot has been handed an accurate map of its environment. It still does not know where it is on that map. Its wheel encoders report how far each wheel has turned, but as established in <a href="09-sensor-fusion-state-estimation.html" class="quarto-xref"><span>Chapter 9</span></a>, integrating those readings to estimate position — <em>dead reckoning</em> — accumulates error without bound: a small systematic bias in wheel radius, or a wheel slipping on a smooth floor, drifts the estimate further from the truth with every metre travelled. The robot needs to correct this drift by comparing what it <em>senses</em> against what the map says it <em>should</em> sense from a given location.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>Localization</strong> is the problem of estimating a robot’s pose — its position and orientation — within a known map, using a stream of noisy sensor measurements and control inputs.</p>
+</div>
+</div>
+<p>For a wheeled robot moving on a flat floor, the pose is the three-element vector <span class="math inline">\(x_t = (x, y, \theta)\)</span>: planar coordinates and heading. The difficulty is that no sensor measures <span class="math inline">\(x_t\)</span> directly. A laser range finder measures distances to nearby surfaces; the robot must infer its pose from the <em>consistency</em> between those distances and the map. A pose is plausible to the extent that the surfaces it predicts match the surfaces actually observed.</p>
+<p>Because both motion and measurement are uncertain, localization is properly framed not as computing a single pose but as maintaining a probability distribution over all possible poses — the <strong>belief</strong> <span class="math inline">\(bel(x_t)\)</span>. This belief is refined recursively by the same two-step cycle seen in <a href="09-sensor-fusion-state-estimation.html" class="quarto-xref"><span>Chapter 9</span></a>. In the <strong>prediction</strong> step, the robot uses its control input <span class="math inline">\(u_t\)</span> (the commanded or measured motion) to shift the belief forward through a motion model, which also spreads it out to reflect the uncertainty motion introduces. In the <strong>correction</strong> step, the robot uses the latest measurement <span class="math inline">\(z_t\)</span> to sharpen the belief, favouring poses that explain the measurement well. Formally, this is the Bayes filter:</p>
+<p><span class="math display">\[
+bel(x_t) = \eta \; \underbrace{p(z_t \mid x_t, m)}_{\text{measurement model}} \int \underbrace{p(x_t \mid u_t, x_{t-1})}_{\text{motion model}} \, bel(x_{t-1}) \, dx_{t-1},
+\]</span></p>
+<p>where <span class="math inline">\(m\)</span> is the map and <span class="math inline">\(\eta\)</span> is a normalizing constant that rescales the result into a valid probability distribution. The integral is the prediction step; multiplication by the measurement model is the correction step. Every localization algorithm in this chapter is an approximation to this single equation — they differ only in how they represent <span class="math inline">\(bel(x_t)\)</span> and how they carry out the integral.</p>
+<p>A further distinction shapes which algorithm is appropriate. In <strong>position tracking</strong>, the robot’s initial pose is roughly known and the task is to keep the estimate accurate as the robot moves; the belief stays concentrated and can be represented compactly. In <strong>global localization</strong>, the robot is switched on somewhere in the map with no idea where — the belief may initially be spread across the entire space — and it must recover its pose from scratch. The hardest variant is the <strong>kidnapped-robot problem</strong>, in which a well-localized robot is abruptly moved without being told; a robust localizer must notice that its measurements have stopped agreeing with its confident belief and re-globalize. These cases recur in the exercises because they expose the assumptions a localization method makes.</p>
+</section>
+<section id="map-representations" class="level2" data-number="10.3">
+<h2 data-number="10.3" class="anchored" data-anchor-id="map-representations"><span class="header-section-number">10.3</span> Map representations</h2>
+<p>Localization presumed a map, but what <em>is</em> a map, concretely, to a robot? A map must be compact enough to store and query efficiently, yet detailed enough to support both the measurement model above and the collision-free planning of <a href="11-autonomous-navigation-nav2.html" class="quarto-xref"><span>Chapter 11</span></a>. Several representations exist — feature maps that store the coordinates of distinct landmarks, topological maps that record places and their connectivity — but the workhorse for indoor wheeled robots, and the representation used throughout this book, is the <strong>occupancy grid map</strong>.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>An <strong>occupancy grid map</strong> discretizes the environment into a regular grid of cells and stores, for each cell, the probability that the cell is occupied by an obstacle.</p>
+</div>
+</div>
+<p>The environment is tiled into square cells of fixed side length — the map’s <em>resolution</em>, commonly 0.05 m per cell for indoor work. Each cell holds an estimate of whether the space it covers is free (traversable) or occupied (blocked). In the ROS 2 representation, the map is published as an <code>OccupancyGrid</code> message whose cell values follow a simple convention.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: center;">Cell value</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;"><code>0</code></td>
+<td>Free space; the robot may occupy it</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;"><code>100</code></td>
+<td>Occupied; an obstacle is present</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;"><code>1</code>–<code>99</code></td>
+<td>Intermediate probability of occupancy</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;"><code>-1</code></td>
+<td>Unknown; never observed</td>
+</tr>
+</tbody>
+</table>
+<p>The choice of resolution is a genuine engineering trade-off. Finer cells capture thin obstacles and narrow gaps but multiply memory use quadratically and slow every operation that scans the grid; coarser cells are cheap but may merge a doorway into a wall. The map also carries metadata — its resolution and the world coordinates of its origin — so that a cell index can be converted to a metric position and back.</p>
+<p>Occupancy is treated probabilistically because each observation is itself uncertain. As the robot revisits a cell, evidence accumulates. Rather than store the raw probability, most mapping systems store the <strong>log-odds</strong> of occupancy,</p>
+<p><span class="math display">\[
+l = \log \frac{p(\text{occupied})}{1 - p(\text{occupied})},
+\]</span></p>
+<p>and update it additively as each new measurement arrives: a beam that passes through a cell lowers its log-odds toward “free”, while a beam that terminates in a cell raises it toward “occupied”. Log-odds is preferred because additive updates are numerically stable and because the values 0 (<span class="math inline">\(p = 0.5\)</span>, maximal uncertainty) and <span class="math inline">\(\pm\infty\)</span> (certainty) behave gracefully. This is the same accumulation-of-evidence idea seen in filtering, now applied independently to every cell of the environment.</p>
+</section>
+<section id="the-chicken-and-egg-problem-of-slam" class="level2" data-number="10.4">
+<h2 data-number="10.4" class="anchored" data-anchor-id="the-chicken-and-egg-problem-of-slam"><span class="header-section-number">10.4</span> The chicken-and-egg problem of SLAM</h2>
+<p>The two preceding sections each assumed away the other’s problem. Localization assumed a map was given; mapping, as usually presented, assumes the robot’s poses are known so that each measurement can be placed correctly in the grid. In a genuinely new environment, <em>neither</em> assumption holds. The robot has no map, and without a map it cannot correct its drifting pose estimate. Yet it cannot build an accurate map, because placing measurements into the grid requires knowing the pose from which each was taken. This is the defining circularity of the problem.</p>
+<div class="callout callout-style-default callout-important callout-titled" title="The chicken-and-egg intuition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Important</span>The chicken-and-egg intuition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>To build a map you must know where you are; to know where you are you must have a map. SLAM confronts both unknowns at once. Rather than solving one problem and then the other, it estimates the robot’s trajectory <em>and</em> the map jointly, letting each partial answer improve the other as data accumulates.</p>
+</div>
+</div>
+<p>Framed probabilistically, SLAM seeks the joint posterior over the entire trajectory <span class="math inline">\(x_{1:t}\)</span> and the map <span class="math inline">\(m\)</span>, given all measurements and controls:</p>
+<p><span class="math display">\[
+p(x_{1:t}, m \mid z_{1:t}, u_{1:t}).
+\]</span></p>
+<p>The insight that makes this tractable is that the two unknowns are <em>correlated</em>, not independent. When the robot observes a distinctive arrangement of walls, that observation constrains both where the robot is and where the walls are. Every new measurement is a constraint linking a pose to a piece of the map, and the estimation problem is to find the trajectory and map that best satisfy all constraints simultaneously. Early SLAM systems carried these correlations in a single large covariance matrix (an extended Kalman filter over the robot pose and every landmark); modern systems, discussed next, represent them as a graph, which scales far better. <a href="#fig-slam-loop" class="quarto-xref">Figure&nbsp;<span>10.1</span></a> shows this coupling.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div id="fig-slam-loop" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-slam-loop-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div>
+<pre class="mermaid mermaid-js" data-label="fig-slam-loop">%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '18px'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 60, 'rankSpacing': 85, 'diagramPadding': 26, 'padding': 16, 'useMaxWidth': true}}}%%
+flowchart LR
+  M["Motion /&lt;br/&gt;odometry"]:::sense --&gt; PR["Predict pose&lt;br/&gt;&lt;small&gt;motion model&lt;/small&gt;"]:::think
+  Z["Sensor scan"]:::sense --&gt; UP["Update&lt;br/&gt;&lt;small&gt;scan matching&lt;/small&gt;"]:::decide
+  PR --&gt;|"predicted pose"| UP
+  UP --&gt; POSE["Pose estimate"]:::act
+  UP --&gt; MAP["Map"]:::act
+  POSE -.-&gt;|"recursion"| PR
+  classDef sense fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20,stroke-width:2px;
+  classDef think fill:#E3F2FD,stroke:#1565C0,color:#0D47A1,stroke-width:2px;
+  classDef decide fill:#FFF8E1,stroke:#F9A825,color:#E65100,stroke-width:2px;
+  classDef act fill:#FFE0B2,stroke:#EF6C00,color:#E65100,stroke-width:2px;
+</pre>
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-slam-loop-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;10.1: SLAM estimates the robot pose and the map together, refining both as new sensor data arrives.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="front-end-back-end-and-loop-closure" class="level2" data-number="10.5">
+<h2 data-number="10.5" class="anchored" data-anchor-id="front-end-back-end-and-loop-closure"><span class="header-section-number">10.5</span> Front-end, back-end, and loop closure</h2>
+<p>A contemporary SLAM system is conventionally divided into two cooperating parts, and understanding the division clarifies both how these systems work and how they fail.</p>
+<p>The <strong>front-end</strong> processes raw sensor data into constraints. Its central operation is <em>scan matching</em>: given two laser scans, it estimates the rigid motion that best aligns them, thereby producing a relative-pose constraint between two robot poses. The front-end also proposes which scans should be compared — successive scans, to track incremental motion, and, more consequentially, non-successive scans that may correspond to the same physical place. It is the front-end that must contend with the ambiguity of the real world, where two corridors may look identical.</p>
+<p>The <strong>back-end</strong> takes the constraints the front-end produces and computes the trajectory and map that best satisfy them. In the graph formulation — <strong>graph-based SLAM</strong> — each robot pose is a node and each constraint is an edge that says, in effect, “pose <span class="math inline">\(i\)</span> and pose <span class="math inline">\(j\)</span> were related by this measured transform, with this much uncertainty.” Because measurements are noisy, the constraints are mutually inconsistent, and the back-end solves a nonlinear least-squares problem that finds the configuration of nodes minimizing the total disagreement across all edges. This process is called <em>graph optimization</em> or <em>pose-graph optimization</em>.</p>
+<p>The step that separates a good map from a distorted one is <strong>loop closure</strong>. As the robot explores, its pose estimate drifts, so the map it lays down gradually warps. When the robot returns to a previously visited place, the front-end can — if it recognizes the place — add a constraint linking the current pose to the much earlier one. This single edge closes a loop in the graph and injects a powerful correction: the back-end redistributes the accumulated drift around the whole loop, snapping the warped map back into consistency.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Why this matters">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Why this matters
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Loop closure is what allows SLAM to build a globally consistent map of a large space rather than a locally reasonable but globally distorted one. It also introduces the system’s most dangerous failure mode: a <em>false</em> loop closure, in which the front-end mistakes one place for another and adds a constraint that is simply wrong. Because the back-end trusts its constraints, a single false closure can corrupt the entire map. Robust SLAM therefore spends much of its effort deciding which loop closures to believe.</p>
+</div>
+</div>
+</section>
+<section id="slam-in-ros-2-with-slam_toolbox" class="level2" data-number="10.6">
+<h2 data-number="10.6" class="anchored" data-anchor-id="slam-in-ros-2-with-slam_toolbox"><span class="header-section-number">10.6</span> SLAM in ROS 2 with <code>slam_toolbox</code></h2>
+<p>In ROS 2, the standard package for 2D laser-based SLAM is <code>slam_toolbox</code>. It implements graph-based SLAM with efficient scan matching and loop closure, integrates cleanly with the navigation stack of <a href="11-autonomous-navigation-nav2.html" class="quarto-xref"><span>Chapter 11</span></a>, and runs comfortably on a laptop. It is the tool used for the rest of this chapter.</p>
+<p><code>slam_toolbox</code> consumes two inputs that earlier chapters have already prepared. The first is a stream of laser scans on the <code>/scan</code> topic, published by the simulated range finder. The second is the transform tree connecting the robot’s frames — specifically the <code>odom</code> → <code>base_link</code> transform from wheel odometry, which supplies the motion estimate that scan matching refines. Its principal output is the occupancy grid on the <code>/map</code> topic, together with the <code>map</code> → <code>odom</code> transform that expresses the correction SLAM has computed relative to raw odometry. This layering of transforms is deliberate: odometry provides a smooth but drifting estimate, and SLAM (or, later, localization) supplies the slowly varying correction that anchors it to the map.</p>
+<p>To begin, launch the simulated world and the robot as in earlier chapters, then start <code>slam_toolbox</code> in its online asynchronous mode. “Online” means it maps in real time as data arrives; “asynchronous” means it processes the most recent scan rather than blocking on every one, keeping it responsive.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Terminal 1: simulation (from Chapter 6)</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">ros2</span> launch ch06_sim_robot world.launch.py</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Terminal 2: SLAM, using simulation time</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">ros2</span> launch slam_toolbox online_async_launch.py use_sim_time:=true</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The <code>use_sim_time:=true</code> argument is essential in simulation: it directs every node to take its clock from the simulator’s <code>/clock</code> topic rather than the wall clock, so that timestamps on scans and transforms agree. A mismatch here is the single most common cause of a SLAM session that silently produces nothing, because scans and transforms fail to line up in time.</p>
+<p>With SLAM running, open RViz and add a <em>Map</em> display subscribed to <code>/map</code>. Then drive the robot slowly through the environment using keyboard teleoperation:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">ros2</span> run teleop_twist_keyboard teleop_twist_keyboard</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>As the robot moves, the occupancy grid fills in: cells swept by the laser become free space, cells where beams terminate become walls, and unobserved cells remain grey (unknown). Two practices markedly improve the result. First, drive slowly and turn gently; fast rotation is the enemy of scan matching, because the robot’s heading changes substantially between scans. Second, deliberately close loops — return to where you started and retrace a portion of the route — so that <code>slam_toolbox</code> can recognize revisited places and correct accumulated drift. The visible “snap” of the map into alignment when a loop closes is loop closure at work.</p>
+</section>
+<section id="saving-and-loading-maps" class="level2" data-number="10.7">
+<h2 data-number="10.7" class="anchored" data-anchor-id="saving-and-loading-maps"><span class="header-section-number">10.7</span> Saving and loading maps</h2>
+<p>Once the map is satisfactory, it must be persisted so that it can be reused for localization and navigation without rebuilding it each session. There are two distinct things one might save, and confusing them causes frustration.</p>
+<p>The first is a <strong>serialized pose graph</strong> — the full internal state of <code>slam_toolbox</code>, including every node and constraint. Saving this allows a later session to <em>resume</em> mapping, continuing to refine and extend the map. <code>slam_toolbox</code> exposes this through a service (and a convenient RViz panel):</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">ros2</span> service call /slam_toolbox/serialize_map <span class="dt">\</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  slam_toolbox/srv/SerializePoseGraph <span class="st">"{filename: '/home/user/maps/my_world'}"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The second, and the one needed for navigation, is a <strong>static occupancy grid</strong> exported for the map server. This is produced by <code>nav2_map_server</code>’s saver, which subscribes to <code>/map</code> and writes two files: a <code>.pgm</code> image in which pixel intensity encodes occupancy, and a <code>.yaml</code> file recording the metadata needed to place that image in the world.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="ex">ros2</span> run nav2_map_server map_saver_cli <span class="at">-f</span> ~/maps/my_world</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The resulting <code>my_world.yaml</code> is short and worth reading, because it makes the map’s coordinate conventions explicit:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode yaml code-with-copy"><code class="sourceCode yaml"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">image</span><span class="kw">:</span><span class="at"> my_world.pgm</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="fu">resolution</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.050000</span><span class="co">          # metres per pixel</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="fu">origin</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="fl">-10.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">-10.0</span><span class="kw">,</span><span class="at"> </span><span class="fl">0.0</span><span class="kw">]</span><span class="co">   # world coordinates of the image's lower-left corner</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="fu">negate</span><span class="kw">:</span><span class="at"> </span><span class="dv">0</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="fu">occupied_thresh</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.65</span><span class="co">         # pixels above this fraction are treated as occupied</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="fu">free_thresh</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.25</span><span class="co">             # pixels below this fraction are treated as free</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The <code>resolution</code> and <code>origin</code> are what let any node convert between a pixel in the image and a metric location in the world; the two thresholds define how the greyscale image is quantized back into free, occupied, and unknown. With these two files on disk, the mapping phase is complete and the map can be served to a localizer.</p>
+</section>
+<section id="localization-with-amcl" class="level2" data-number="10.8">
+<h2 data-number="10.8" class="anchored" data-anchor-id="localization-with-amcl"><span class="header-section-number">10.8</span> Localization with AMCL</h2>
+<p>With a saved map in hand, the robot returns to the localization problem of the opening section: given this map and a stream of scans, where is the robot? In ROS 2, the standard answer is <strong>AMCL</strong> — Adaptive Monte Carlo Localization — provided by the <code>nav2_amcl</code> package. Understanding its name is understanding the algorithm.</p>
+<p><em>Monte Carlo</em> localization represents the belief <span class="math inline">\(bel(x_t)\)</span> not with an equation but with a <strong>set of particles</strong>, each particle being one hypothesis about the robot’s pose. A cloud of a few thousand such particles approximates the probability distribution: where poses are likely, particles are dense; where poses are implausible, particles are sparse. This is a <strong>particle filter</strong>, the same family of methods anticipated at the end of <a href="09-sensor-fusion-state-estimation.html" class="quarto-xref"><span>Chapter 9</span></a>, and it implements the Bayes filter by operating on the particle set directly.</p>
+<p>Each cycle carries the particle cloud through the familiar predict–correct loop:</p>
+<ol type="1">
+<li><strong>Predict.</strong> Every particle is moved according to the robot’s odometry, with a random perturbation drawn from the motion model. The cloud shifts with the robot and spreads out slightly, reflecting the uncertainty that motion adds.</li>
+<li><strong>Weight.</strong> For each particle, the filter asks how well the actual laser scan would be explained if the robot were truly at that particle’s pose, by comparing the scan against the map. Particles whose predicted view matches the observation receive high weight; those that would see walls where the robot sees open space receive low weight.</li>
+<li><strong>Resample.</strong> A new particle set is drawn from the old one in proportion to weight. High-weight particles are duplicated; low-weight particles die out. Over successive cycles the cloud migrates toward and concentrates on the true pose.</li>
+</ol>
+<p>The intuition is worth stating plainly: the robot maintains many guesses at once, repeatedly tests each guess against what it actually sees, and keeps the survivors. A cloud that starts spread across the whole map — global localization — collapses onto the correct pose within a few metres of driving, provided the environment offers enough distinguishing structure. A long, featureless corridor, by contrast, leaves the along-corridor position genuinely ambiguous, and the particle cloud will remain stretched in that direction until the robot reaches a distinguishing feature such as a doorway.</p>
+<p>The <em>adaptive</em> in AMCL refers to varying the number of particles with the robot’s uncertainty: many particles while the belief is spread out and the problem is hard, far fewer once the pose has converged and the cloud is tight. This keeps global localization robust without paying its cost during routine tracking.</p>
+<p>To run AMCL, launch the localization stack, pointing it at the saved map:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">ros2</span> launch nav2_bringup localization_launch.py <span class="dt">\</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  map:=<span class="va">$HOME</span>/maps/my_world.yaml use_sim_time:=true</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>In RViz, add a <em>Map</em> display and a <em>PoseArray</em> display subscribed to <code>/particlecloud</code> to see the particles directly. AMCL does not assume it knows the starting pose, so it must be given an initial estimate: use the <strong>2D Pose Estimate</strong> tool in RViz to click the robot’s approximate location and drag in its heading direction. The particle cloud will appear centred there; as the robot drives, watch the cloud tighten as scan after scan winnows the hypotheses. AMCL publishes the converged estimate as the <code>map</code> → <code>odom</code> correction — exactly the transform <code>slam_toolbox</code> provided during mapping — so that everything downstream, including the Nav2 stack of the next chapter, sees a consistent estimate of where the robot is on the map.</p>
+</section>
+<section id="hands-on-project-map-and-localize" class="level2" data-number="10.9">
+<h2 data-number="10.9" class="anchored" data-anchor-id="hands-on-project-map-and-localize"><span class="header-section-number">10.9</span> Hands-on project: map and localize</h2>
+<p>This project exercises the full pipeline of the chapter: build a map by driving, persist it, then localize within it on a fresh run. The companion code is in <code>code/ch10-slam/</code>, which contains the launch files, a tuned <code>slam_toolbox</code> parameter file, and the pose-monitor node described below.</p>
+<p><strong>Part 1 — Build and save a map.</strong> Launch the simulated world and <code>slam_toolbox</code> in online asynchronous mode with <code>use_sim_time:=true</code>, and open RViz with a <em>Map</em> display. Using keyboard teleoperation, drive the robot on a route that covers the whole environment and returns to its starting point at least once so that a loop closes. When the map looks complete and consistent, save it with <code>map_saver_cli</code> to produce the <code>.pgm</code> and <code>.yaml</code> pair.</p>
+<p><strong>Part 2 — Localize within the saved map.</strong> Stop SLAM. Restart the simulation and launch the AMCL localization stack against the map you saved. Place the robot somewhere other than the map’s origin, give AMCL an approximate initial pose with the RViz <strong>2D Pose Estimate</strong> tool, and drive a short distance. Observe the particle cloud in the <code>/particlecloud</code> display contract from a broad spread to a tight cluster as the estimate converges.</p>
+<p><strong>Part 3 — Monitor convergence quantitatively.</strong> Rather than judging convergence by eye, run the provided node, which subscribes to <code>/amcl_pose</code> (a <code>PoseWithCovarianceStamped</code>) and reports the trace of the position covariance — a single number summarizing the localizer’s uncertainty. A minimal version of that node is:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> math</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> rclpy</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> rclpy.node <span class="im">import</span> Node</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> geometry_msgs.msg <span class="im">import</span> PoseWithCovarianceStamped</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> PoseMonitor(Node):</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Reports AMCL's positional uncertainty as it converges."""</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>):</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>        <span class="bu">super</span>().<span class="fu">__init__</span>(<span class="st">"pose_monitor"</span>)</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.create_subscription(</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>            PoseWithCovarianceStamped, <span class="st">"/amcl_pose"</span>, <span class="va">self</span>.on_pose, <span class="dv">10</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> on_pose(<span class="va">self</span>, msg: PoseWithCovarianceStamped) <span class="op">-&gt;</span> <span class="va">None</span>:</span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>        cov <span class="op">=</span> msg.pose.covariance          <span class="co"># row-major 6x6</span></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>        var_x, var_y <span class="op">=</span> cov[<span class="dv">0</span>], cov[<span class="dv">7</span>]      <span class="co"># variance in x and y</span></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>        spread <span class="op">=</span> math.sqrt(var_x <span class="op">+</span> var_y)  <span class="co"># standard deviation of position (m)</span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>        p <span class="op">=</span> msg.pose.pose.position</span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.get_logger().info(</span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>            <span class="ss">f"pose=(</span><span class="sc">{</span>p<span class="sc">.</span>x<span class="sc">:+.2f}</span><span class="ss">, </span><span class="sc">{</span>p<span class="sc">.</span>y<span class="sc">:+.2f}</span><span class="ss">) m  uncertainty=</span><span class="sc">{</span>spread<span class="sc">:.3f}</span><span class="ss"> m"</span></span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>        )</span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> main() <span class="op">-&gt;</span> <span class="va">None</span>:</span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a>    rclpy.init()</span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>    node <span class="op">=</span> PoseMonitor()</span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a>        rclpy.spin(node)</span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">KeyboardInterrupt</span>:</span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>        <span class="cf">pass</span></span>
+<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a>    <span class="cf">finally</span>:</span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a>        node.destroy_node()</span>
+<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a>        rclpy.shutdown()</span>
+<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-37"><a href="#cb7-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-38"><a href="#cb7-38" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="va">__name__</span> <span class="op">==</span> <span class="st">"__main__"</span>:</span>
+<span id="cb7-39"><a href="#cb7-39" aria-hidden="true" tabindex="-1"></a>    main()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Run it alongside the localization stack and watch the reported uncertainty fall as the robot moves. Record the value immediately after setting the initial pose and again once the cloud has converged; the ratio between them is a concrete measure of how much information the robot has gained from a few seconds of driving. This is the quantity you will manipulate in the exercises.</p>
+</section>
+<section id="exercises" class="level2" data-number="10.10">
+<h2 data-number="10.10" class="anchored" data-anchor-id="exercises"><span class="header-section-number">10.10</span> Exercises</h2>
+<ol type="1">
+<li>⭐ Build the same map twice, once with a high-quality laser configuration and once with reduced range or increased noise (both are parameters of the simulated sensor). Save both maps and compare them visually. Describe which features degrade first as sensor quality drops, and explain why in terms of scan matching.</li>
+<li>⭐⭐ Using the pose-monitor node, record the reported uncertainty from the moment an initial pose is set until AMCL converges, for two starting locations: one near a distinctive corner and one in the middle of a long, featureless corridor. Plot uncertainty against time for both and explain the difference with reference to the weighting step of the particle filter.</li>
+<li>⭐⭐ Reproduce the kidnapped-robot problem: once AMCL has converged, teleport the robot to a distant part of the map without informing the localizer, and observe the result. Explain why recovery is slow or fails, and describe what change to the particle set would make the localizer robust to this event.</li>
+<li>⭐⭐⭐ Systematically vary two <code>slam_toolbox</code> parameters that govern loop closure (for example the search distance and the minimum score to accept a closure). For each setting, map a route with a large loop and quantify map quality — for instance by measuring the misalignment of a wall that should meet itself after the loop. Report the trade-off between accepting more closures and admitting false ones.</li>
+</ol>
+</section>
+<section id="beyond-2d-grid-slam" class="level2" data-number="10.11">
+<h2 data-number="10.11" class="anchored" data-anchor-id="beyond-2d-grid-slam"><span class="header-section-number">10.11</span> Beyond 2D grid SLAM</h2>
+<p>The methods of this chapter — 2D occupancy grids, laser scan matching, and pose-graph optimization — are the practical mainstream for indoor wheeled robots, but they are one region of a larger landscape. <em>Graph-based SLAM</em> as presented here extends naturally to three dimensions and to other sensors: a robot carrying a camera performs <strong>visual SLAM</strong>, in which the front-end tracks image features across frames instead of matching laser scans, while the back-end remains the same pose-graph optimization. Systems that fuse a camera with an inertial measurement unit (visual-inertial SLAM) are what allow drones and headsets to track themselves without any external infrastructure. The unifying idea, in every case, is the one developed above: represent the trajectory and map as a graph of poses linked by measured constraints, use loop closure to enforce global consistency, and solve for the configuration that best explains all the data at once.</p>
+</section>
+<section id="summary" class="level2" data-number="10.12">
+<h2 data-number="10.12" class="anchored" data-anchor-id="summary"><span class="header-section-number">10.12</span> Summary</h2>
+<p>Localization estimates a robot’s pose within a known map, and because both motion and measurement are noisy, it is properly cast as maintaining a probability distribution — a belief — refined by the predict–correct Bayes filter of <a href="09-sensor-fusion-state-estimation.html" class="quarto-xref"><span>Chapter 9</span></a>. Maps for indoor wheeled robots are usually occupancy grids, which record for each cell the probability that it is occupied, accumulated over many observations. SLAM removes the assumption that a map is given and confronts the chicken-and-egg entanglement of mapping and localization by estimating trajectory and map jointly. Modern SLAM separates a front-end, which turns sensor data into constraints through scan matching, from a back-end, which optimizes a pose graph; loop closure is the mechanism that keeps large maps globally consistent. In ROS 2, <code>slam_toolbox</code> builds and serializes maps, <code>nav2_map_server</code> exports them for reuse, and AMCL localizes within a saved map using Monte Carlo (particle-filter) localization, adapting the number of particles to the difficulty of the current estimate. With a map and a reliable estimate of its place within it, the robot is finally equipped to plan and execute motion — the subject of <a href="11-autonomous-navigation-nav2.html" class="quarto-xref"><span>Chapter 11</span></a>.</p>
+<p><strong>Key terms:</strong> localization, belief, Bayes filter, dead reckoning, occupancy grid map, log-odds, resolution, SLAM, front-end, back-end, scan matching, pose-graph optimization, loop closure, slam_toolbox, AMCL, Monte Carlo localization, particle filter, kidnapped-robot problem.</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../chapters/09-sensor-fusion-state-estimation.html" class="pagination-link" aria-label="Sensor Fusion and State Estimation">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Sensor Fusion and State Estimation</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../chapters/11-autonomous-navigation-nav2.html" class="pagination-link" aria-label="Autonomous Navigation with Nav2">
+        <span class="nav-page-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Autonomous Navigation with Nav2</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/your-username/book/edit/main/chapters/10-localization-mapping-slam.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/your-username/book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>

@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.38">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>16&nbsp; Language and Robots: LLM &amp; VLM Agents – Building Intelligent Robots</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../chapters/17-capstone-intelligent-robot.html" rel="next">
+<link href="../chapters/15-reinforcement-learning-control.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-67d0cd22cf25cf1028e4887fff0a232d.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+
+
+<link rel="stylesheet" href="../styles.css">
+</head>
+
+<body class="nav-sidebar docked quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/16-language-llm-vlm-agents.html">Part VII — The Frontier: Modern AI-Powered Robots</a></li><li class="breadcrumb-item"><a href="../chapters/16-language-llm-vlm-agents.html"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Language and Robots: LLM &amp; VLM Agents</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Building Intelligent Robots</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/your-username/book" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <div class="dropdown">
+      <a href="" title="Download" id="quarto-navigation-tool-dropdown-0" class="quarto-navigation-tool dropdown-toggle px-1" data-bs-toggle="dropdown" aria-expanded="false" role="link" aria-label="Download"><i class="bi bi-download"></i></a>
+      <ul class="dropdown-menu" aria-labelledby="quarto-navigation-tool-dropdown-0">
+          <li>
+            <a class="dropdown-item sidebar-tools-main-item" href="../Building-Intelligent-Robots.pdf">
+              <i class="bi bi-file-pdf pe-1"></i>
+            Download PDF
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item sidebar-tools-main-item" href="../Building-Intelligent-Robots.epub">
+              <i class="bi bi-journal pe-1"></i>
+            Download ePub
+            </a>
+          </li>
+      </ul>
+    </div>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part I — Foundations</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/01-what-is-a-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">What Is a Robot, Really?</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/02-anatomy-of-a-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Anatomy of a Robot: Sensors, Actuators, and Compute</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/03-the-math-you-need.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">The Math You Actually Need</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part II — ROS 2: The Robot’s Nervous System</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/04-getting-started-ros2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Getting Started with ROS 2</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/05-nodes-topics-services-actions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Nodes, Topics, Services, and Actions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/06-describing-simulating-robots.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Describing and Simulating a Robot</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part III — Perception: Giving Robots Senses</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/07-computer-vision.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Computer Vision for Robots</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/08-deep-learning-object-detection.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Deep Learning for Perception: Object Detection</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/09-sensor-fusion-state-estimation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Sensor Fusion and State Estimation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part IV — Navigation: Moving with Purpose</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/10-localization-mapping-slam.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Localization and Mapping (SLAM)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/11-autonomous-navigation-nav2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Autonomous Navigation with Nav2</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part V — Decision-Making: The Robot’s Brain</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/12-reflexes-state-machines.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">From Reflexes to State Machines</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/13-behavior-trees-planning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Behaviour Trees and Task Planning</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part VI — Learning: Robots That Improve</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/14-machine-learning-foundations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Machine Learning Foundations for Robotics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/15-reinforcement-learning-control.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Reinforcement Learning for Robot Control</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part VII — The Frontier: Modern AI-Powered Robots</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-7" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/16-language-llm-vlm-agents.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Language and Robots: LLM &amp; VLM Agents</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/17-capstone-intelligent-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Capstone: Build a Complete Intelligent Robot</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="false">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-8" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/a-setup-troubleshooting.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Environment Setup &amp; Troubleshooting</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/b-python-linux-refresher.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Python &amp; Linux Refresher</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/c-math-reference.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Math Reference</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/d-sim-to-real-hardware.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">From Simulation to Real Hardware</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/e-where-to-go-next.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Where to Go Next</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#introduction" id="toc-introduction" class="nav-link active" data-scroll-target="#introduction"><span class="header-section-number">16.1</span> Introduction</a></li>
+  <li><a href="#large-language-models-intuitively" id="toc-large-language-models-intuitively" class="nav-link" data-scroll-target="#large-language-models-intuitively"><span class="header-section-number">16.2</span> Large language models, intuitively</a></li>
+  <li><a href="#vision-language-models-for-grounded-perception" id="toc-vision-language-models-for-grounded-perception" class="nav-link" data-scroll-target="#vision-language-models-for-grounded-perception"><span class="header-section-number">16.3</span> Vision-language models for grounded perception</a></li>
+  <li><a href="#grounding-language-in-the-physical-world" id="toc-grounding-language-in-the-physical-world" class="nav-link" data-scroll-target="#grounding-language-in-the-physical-world"><span class="header-section-number">16.4</span> Grounding language in the physical world</a></li>
+  <li><a href="#from-language-to-structured-tasks" id="toc-from-language-to-structured-tasks" class="nav-link" data-scroll-target="#from-language-to-structured-tasks"><span class="header-section-number">16.5</span> From language to structured tasks</a></li>
+  <li><a href="#the-llm-as-planner-pattern" id="toc-the-llm-as-planner-pattern" class="nav-link" data-scroll-target="#the-llm-as-planner-pattern"><span class="header-section-number">16.6</span> The LLM-as-planner pattern</a></li>
+  <li><a href="#an-architecture-for-connecting-an-llm-to-ros-2" id="toc-an-architecture-for-connecting-an-llm-to-ros-2" class="nav-link" data-scroll-target="#an-architecture-for-connecting-an-llm-to-ros-2"><span class="header-section-number">16.7</span> An architecture for connecting an LLM to ROS 2</a></li>
+  <li><a href="#limitations-and-safety" id="toc-limitations-and-safety" class="nav-link" data-scroll-target="#limitations-and-safety"><span class="header-section-number">16.8</span> Limitations and safety</a></li>
+  <li><a href="#embodied-ai-and-robot-foundation-models" id="toc-embodied-ai-and-robot-foundation-models" class="nav-link" data-scroll-target="#embodied-ai-and-robot-foundation-models"><span class="header-section-number">16.9</span> Embodied AI and robot foundation models</a></li>
+  <li><a href="#hands-on-project-a-conversational-robot" id="toc-hands-on-project-a-conversational-robot" class="nav-link" data-scroll-target="#hands-on-project-a-conversational-robot"><span class="header-section-number">16.10</span> Hands-on project: a conversational robot</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">16.11</span> Exercises</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">16.12</span> Summary</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/your-username/book/edit/main/chapters/16-language-llm-vlm-agents.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/your-username/book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/16-language-llm-vlm-agents.html">Part VII — The Frontier: Modern AI-Powered Robots</a></li><li class="breadcrumb-item"><a href="../chapters/16-language-llm-vlm-agents.html"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Language and Robots: LLM &amp; VLM Agents</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-llm" class="quarto-section-identifier"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Language and Robots: LLM &amp; VLM Agents</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-tip callout-titled" title="Learning objectives">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Learning objectives
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>By the end of this chapter you will be able to:</p>
+<ul>
+<li>Explain, intuitively, what large language and vision-language models are.</li>
+<li>Turn natural-language commands into robot actions.</li>
+<li>Use an LLM as a planner within a ROS 2 system, with safety guardrails.</li>
+</ul>
+</div>
+</div>
+<section id="introduction" class="level2" data-number="16.1">
+<h2 data-number="16.1" class="anchored" data-anchor-id="introduction"><span class="header-section-number">16.1</span> Introduction</h2>
+<p>Every capability developed so far in this book has expanded the robot’s <em>think</em> stage: it can perceive objects (<a href="08-deep-learning-object-detection.html" class="quarto-xref"><span>Chapter 8</span></a>), estimate its own pose (<a href="09-sensor-fusion-state-estimation.html" class="quarto-xref"><span>Chapter 9</span></a>), build and localize within a map (<a href="10-localization-mapping-slam.html" class="quarto-xref"><span>Chapter 10</span></a>), navigate to a goal (<a href="11-autonomous-navigation-nav2.html" class="quarto-xref"><span>Chapter 11</span></a>), and choose among behaviours (<a href="13-behavior-trees-planning.html" class="quarto-xref"><span>Chapter 13</span></a>). Yet the robot still receives its tasks in a rigid, machine-readable form — a goal pose expressed in metres, an object label drawn from a fixed vocabulary, a behaviour tree authored in advance by an engineer. The gap between what a person naturally <em>says</em> and what the robot can <em>accept</em> has, until recently, been bridged by hand-written parsers and menus of canned commands.</p>
+<p>Large language models (LLMs) and vision-language models (VLMs) narrow that gap. They allow a robot to accept instructions in ordinary language, to reason about how a high-level goal decomposes into steps it already knows how to execute, and to describe what it sees in words rather than in bounding boxes alone. This chapter explains what these models are without resorting to hype, shows how their outputs can be <em>grounded</em> in a physical robot’s capabilities, and develops an architecture that connects a language model to the ROS 2 system built in earlier chapters. Throughout, the emphasis is on a disciplined engineering question: a language model is a powerful but fallible component, so how does one use it while preserving the safety and predictability a robot demands?</p>
+</section>
+<section id="large-language-models-intuitively" class="level2" data-number="16.2">
+<h2 data-number="16.2" class="anchored" data-anchor-id="large-language-models-intuitively"><span class="header-section-number">16.2</span> Large language models, intuitively</h2>
+<p>A large language model is, at its core, a function that predicts the next unit of text given the text so far. Understanding this plain description — and resisting the temptation to read more into it — is the foundation for using these models responsibly in a robot.</p>
+<p>The units of text are called <strong>tokens</strong>. A tokenizer breaks text into pieces roughly the size of common word fragments; the word <em>navigation</em> might become the two tokens <code>navig</code> and <code>ation</code>. The model operates on sequences of tokens and, at each step, produces a probability distribution over which token comes next. Generating a response consists of repeatedly sampling a token from that distribution and appending it to the sequence.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>A <strong>large language model</strong> is a neural network, typically based on the <em>transformer</em> architecture, trained on a very large corpus of text to predict the next token in a sequence. Because coherent continuation of arbitrary text requires implicit knowledge of grammar, facts, and patterns of reasoning, a model trained solely to predict text acquires a broad, if imperfect, competence at language-mediated tasks.</p>
+</div>
+</div>
+<p>Two aspects of how these models come to be explain both their strengths and their weaknesses.</p>
+<p>The first is <strong>pretraining</strong>. The model’s parameters — often billions of them — are fit by exposing it to a vast corpus and adjusting the parameters so that its next-token predictions match the corpus. No task labels are required; the text itself supplies the supervision, since the “correct” next token is simply the one that actually followed. This is why the approach scales: text is abundant. The consequence is that the model’s knowledge is a compressed statistical summary of its training data. It knows what was frequently written, not what is true, and it has no direct experience of the physical world.</p>
+<p>The second is <strong>emergent capability</strong>. As models grow in size and training data, they begin to perform tasks they were never explicitly trained on — summarizing, translating, answering questions, and, importantly for robotics, breaking a stated goal into a sequence of steps. These abilities are said to <em>emerge</em> because they were not programmed in; they are a by-product of learning to model language well. It is essential to read this claim precisely. Emergence describes a useful behaviour, not understanding or intent. The model has no goals, no awareness of the robot, and no grasp of consequences. It continues text plausibly, and plausible continuation happens to be a remarkably general tool.</p>
+<p>The transformer’s key mechanism, <em>attention</em>, allows the model to weigh the relevance of every earlier token when predicting the next one, which is what lets it maintain coherence over long passages and follow instructions embedded in a prompt. For our purposes the internal mechanism matters less than one operational fact: the model’s entire behaviour is conditioned on the text it is given. The text supplied to steer the model — the <strong>prompt</strong> — is therefore the primary means of controlling it, and designing prompts carefully is a large part of engineering with LLMs.</p>
+</section>
+<section id="vision-language-models-for-grounded-perception" class="level2" data-number="16.3">
+<h2 data-number="16.3" class="anchored" data-anchor-id="vision-language-models-for-grounded-perception"><span class="header-section-number">16.3</span> Vision-language models for grounded perception</h2>
+<p>An LLM operates only on text and therefore has no access to what the robot sees. A <strong>vision-language model</strong> removes that restriction by accepting images alongside text. Internally, a VLM encodes an image into the same kind of representation the language model uses for tokens, so that the model can attend to visual content while generating or interpreting language.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>A <strong>vision-language model (VLM)</strong> is a model trained on paired images and text so that it can answer questions about an image, describe its contents, or locate regions that correspond to a natural-language phrase. It connects perception to language, allowing a robot to be asked about <em>what it sees</em> in open-ended terms.</p>
+</div>
+</div>
+<p>The object detector of <a href="08-deep-learning-object-detection.html" class="quarto-xref"><span>Chapter 8</span></a> classifies regions of an image into a fixed set of labels chosen at training time; asked about an object outside that set, it is silent. A VLM is complementary. Because it was trained on language, it performs <strong>open-vocabulary</strong> perception: it can be asked to find “the red mug next to the laptop” even if neither “mug” nor “red” was an explicit class. This flexibility comes at a cost in precision and speed — a dedicated detector is faster and more reliable within its vocabulary — so the two are best combined rather than substituted. A practical robot uses a fast conventional detector for its known objects and reserves the VLM for the open-ended queries that language commands inevitably produce.</p>
+<p>For robotics the most useful VLM capability is <strong>grounding</strong> in the visual sense of the term: given a phrase, the model indicates <em>where</em> in the image the referenced object is, typically as a bounding box or point. This links the words in a command to pixels in the camera feed, and, once combined with depth and the coordinate transforms of <a href="03-the-math-you-need.html" class="quarto-xref"><span>Chapter 3</span></a>, to a position in the robot’s world frame that navigation and manipulation can act upon.</p>
+</section>
+<section id="grounding-language-in-the-physical-world" class="level2" data-number="16.4">
+<h2 data-number="16.4" class="anchored" data-anchor-id="grounding-language-in-the-physical-world"><span class="header-section-number">16.4</span> Grounding language in the physical world</h2>
+<p>The word <em>grounding</em> is used in a second, broader sense that is central to embodied AI, and the two senses must be kept distinct. A language model manipulates symbols whose meaning, for the model, is defined only by their statistical relationships to other symbols. The word <em>kitchen</em> is, to the model, a token that co-occurs with <em>stove</em> and <em>refrigerator</em>; it is not a place the robot can drive to. <strong>Grounding</strong> is the process of connecting the model’s symbols to the robot’s actual sensors, actuators, and world representations, so that a word corresponds to something the robot can perceive or do.</p>
+<p>Grounding operates in both directions. Inward, the robot’s perceptions must be rendered into language the model can condition on: a list of detected objects and their locations, the robot’s current pose, the names of rooms in its map. Outward, the model’s language must be mapped onto the robot’s concrete capabilities: the phrase “go to the kitchen” must resolve to a specific goal pose, and “pick up the mug” must resolve to a grasp action on a detected object. A language model left ungrounded will happily produce instructions that reference objects that are not present or actions the robot cannot perform. The architecture developed later in this chapter is, in large part, an apparatus for grounding: it constrains the model to a known vocabulary of skills and known entities in the environment, and it verifies the model’s output against the robot’s actual state before anything moves.</p>
+</section>
+<section id="from-language-to-structured-tasks" class="level2" data-number="16.5">
+<h2 data-number="16.5" class="anchored" data-anchor-id="from-language-to-structured-tasks"><span class="header-section-number">16.5</span> From language to structured tasks</h2>
+<p>The first job in connecting language to a robot is converting a free-form command into a structured form the software can act on. Natural language is ambiguous and unbounded; robot software requires specific, typed inputs. The bridge is to ask the model not for prose but for a structured object — commonly JSON — whose fields the robot code can parse directly.</p>
+<p>Consider the command “bring me the blue box from the storage room.” Rather than let the model reply conversationally, we instruct it, through the prompt, to emit a structured task drawn from a fixed schema:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"intent"</span><span class="fu">:</span> <span class="st">"fetch"</span><span class="fu">,</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"object"</span><span class="fu">:</span> <span class="st">"blue box"</span><span class="fu">,</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"source_location"</span><span class="fu">:</span> <span class="st">"storage_room"</span><span class="fu">,</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"destination"</span><span class="fu">:</span> <span class="st">"operator"</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>This structured output is the contract between the fallible model and the deterministic robot system. The robot code never interprets English; it interprets this schema, whose fields are constrained to values the robot understands — <code>intent</code> is one of a known set of verbs, <code>source_location</code> must name a room that exists in the map. Requiring the model to fill a schema, rather than to speak freely, is one of the most effective techniques for making LLM output usable: it converts an open-ended generation problem into a constrained one, and it makes validation straightforward, because a malformed or out-of-vocabulary field can be detected and rejected before it reaches an actuator.</p>
+</section>
+<section id="the-llm-as-planner-pattern" class="level2" data-number="16.6">
+<h2 data-number="16.6" class="anchored" data-anchor-id="the-llm-as-planner-pattern"><span class="header-section-number">16.6</span> The LLM-as-planner pattern</h2>
+<p>Filling a single task schema suffices for atomic commands. Real instructions, however, are often compound — “tidy the living room, then tell me when you are done” — and require decomposition into an ordered sequence of steps. This is a <em>planning</em> problem, and it connects directly to the task planning introduced in <a href="13-behavior-trees-planning.html" class="quarto-xref"><span>Chapter 13</span></a>. The distinctive contribution of language models is a new way of producing such plans: the <strong>LLM-as-planner</strong> pattern.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>In the <strong>LLM-as-planner</strong> pattern, a language model is given a high-level goal together with a description of the robot’s available <em>skills</em> (its primitive, reliable behaviours) and is asked to produce an ordered plan composed only of those skills. The model supplies the flexible decomposition of the goal; the robot’s own tested code supplies the execution of each step.</p>
+</div>
+</div>
+<p>The pattern rests on a clean division of labour that mirrors the reactive/deliberative split of <a href="12-reflexes-state-machines.html" class="quarto-xref"><span>Chapter 12</span></a> and <a href="13-behavior-trees-planning.html" class="quarto-xref"><span>Chapter 13</span></a>. The robot’s engineers implement a small library of <strong>skills</strong> — <code>navigate_to(location)</code>, <code>detect(object)</code>, <code>pick(object)</code>, <code>place(location)</code>, <code>say(message)</code> — each a well-tested behaviour or action built with the techniques of earlier chapters. The language model never controls a motor directly. Instead, given the goal and the skill library, it composes the skills into a plan:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode json code-with-copy"><code class="sourceCode json"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">"plan"</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"skill"</span><span class="fu">:</span> <span class="st">"navigate_to"</span><span class="fu">,</span> <span class="dt">"args"</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">"location"</span><span class="fu">:</span> <span class="st">"living_room"</span><span class="fu">}}</span><span class="ot">,</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"skill"</span><span class="fu">:</span> <span class="st">"detect"</span><span class="fu">,</span>      <span class="dt">"args"</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">"object"</span><span class="fu">:</span> <span class="st">"cup"</span><span class="fu">}}</span><span class="ot">,</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"skill"</span><span class="fu">:</span> <span class="st">"pick"</span><span class="fu">,</span>        <span class="dt">"args"</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">"object"</span><span class="fu">:</span> <span class="st">"cup"</span><span class="fu">}}</span><span class="ot">,</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"skill"</span><span class="fu">:</span> <span class="st">"navigate_to"</span><span class="fu">,</span> <span class="dt">"args"</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">"location"</span><span class="fu">:</span> <span class="st">"kitchen"</span><span class="fu">}}</span><span class="ot">,</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"skill"</span><span class="fu">:</span> <span class="st">"place"</span><span class="fu">,</span>       <span class="dt">"args"</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">"location"</span><span class="fu">:</span> <span class="st">"counter"</span><span class="fu">}}</span><span class="ot">,</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span><span class="dt">"skill"</span><span class="fu">:</span> <span class="st">"say"</span><span class="fu">,</span>         <span class="dt">"args"</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">"message"</span><span class="fu">:</span> <span class="st">"The living room is tidy."</span><span class="fu">}}</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>This is a powerful arrangement. The model contributes exactly what classical planners struggle with — common-sense decomposition of vaguely specified goals expressed in human terms — while the robot retains exactly what language models cannot provide: reliable, verified, physically grounded execution. It is worth situating the pattern against the symbolic planners of <a href="13-behavior-trees-planning.html" class="quarto-xref"><span>Chapter 13</span></a>. A classical planner reasons over formally specified preconditions and effects and, given a correct domain model, produces provably valid plans; but it requires that formal model and fails on goals outside it. An LLM planner requires no formal domain specification and generalizes to novel phrasings, but offers no guarantee of correctness. In practice the two are combined: the LLM proposes a plan, and a verification layer — or a behaviour tree that wraps each skill with precondition checks and recovery branches — enforces validity at execution time.</p>
+<p>The relationship to behaviour trees deserves emphasis. The plan above can be executed by a behaviour tree in which each step is a node, sequenced in order, with each skill node carrying its own condition checks and recovery fallback exactly as in <a href="13-behavior-trees-planning.html" class="quarto-xref"><span>Chapter 13</span></a>. The LLM thus becomes a <em>generator of behaviour trees</em> rather than a replacement for them: it decides the structure, and the tree provides the robust, reactive execution machinery already developed.</p>
+</section>
+<section id="an-architecture-for-connecting-an-llm-to-ros-2" class="level2" data-number="16.7">
+<h2 data-number="16.7" class="anchored" data-anchor-id="an-architecture-for-connecting-an-llm-to-ros-2"><span class="header-section-number">16.7</span> An architecture for connecting an LLM to ROS 2</h2>
+<p>We can now assemble these ideas into a concrete architecture. The organizing principle is that the language model sits <em>outside</em> the real-time control loop as an advisory component; the deterministic ROS 2 system remains in authority over the robot’s motion. The flow proceeds through five stages. <a href="#fig-llm-arch" class="quarto-xref">Figure&nbsp;<span>16.1</span></a> sketches this flow.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div id="fig-llm-arch" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-llm-arch-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div>
+<pre class="mermaid mermaid-js" data-label="fig-llm-arch">%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '18px'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 65, 'rankSpacing': 60, 'diagramPadding': 24, 'padding': 16, 'useMaxWidth': true}}}%%
+flowchart TD
+  CMD["Command intake"]:::ext --&gt; LLM["LLM planner"]:::ctrl
+  LLM --&gt; PLAN["Structured plan"]:::think
+  PLAN --&gt; VAL["Validation and guardrails"]:::decide
+  VAL --&gt; EXEC["Execution:&lt;br/&gt;behaviours and actions"]:::act
+  EXEC --&gt; ROB["Robot"]:::sense
+  ROB --&gt;|"&amp;nbsp;&amp;nbsp;feedback&amp;nbsp;&amp;nbsp;"| CMD
+  classDef sense fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20,stroke-width:2px;
+  classDef think fill:#E3F2FD,stroke:#1565C0,color:#0D47A1,stroke-width:2px;
+  classDef decide fill:#FFF8E1,stroke:#F9A825,color:#E65100,stroke-width:2px;
+  classDef act fill:#FFE0B2,stroke:#EF6C00,color:#E65100,stroke-width:2px;
+  classDef ctrl fill:#F3E5F5,stroke:#7B1FA2,color:#4A148C,stroke-width:2px;
+  classDef ext fill:#ECEFF1,stroke:#546E7A,color:#263238,stroke-width:2px;
+</pre>
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-llm-arch-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;16.1: An LLM planner sits outside the real-time control loop, proposing plans that are validated before execution.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<ol type="1">
+<li><strong>Command intake.</strong> A ROS 2 node receives the user’s instruction as text — typed, or transcribed from speech by a separate speech-to-text component.</li>
+<li><strong>Context assembly.</strong> The node gathers the robot’s current situation into text: the list of known locations from the map, the objects currently detected (<a href="08-deep-learning-object-detection.html" class="quarto-xref"><span>Chapter 8</span></a>), and the robot’s pose (<a href="09-sensor-fusion-state-estimation.html" class="quarto-xref"><span>Chapter 9</span></a>). This grounding context, together with the skill library and the command, forms the prompt.</li>
+<li><strong>Model invocation.</strong> The prompt is sent to the language model. The model returns a structured plan of skills, as in the previous section.</li>
+<li><strong>Validation and guardrails.</strong> Before any skill executes, the plan is checked: is it valid JSON, does every skill name exist in the library, do all referenced locations exist in the map, do all arguments have the right type, and does the plan pass the safety policy? A plan that fails any check is rejected, and the robot asks for clarification rather than acting on a malformed plan.</li>
+<li><strong>Execution.</strong> Each validated skill is dispatched to the corresponding ROS 2 action or behaviour — a <code>navigate_to</code> skill sends a goal to the Nav2 action server of <a href="11-autonomous-navigation-nav2.html" class="quarto-xref"><span>Chapter 11</span></a> — and executed with the same monitoring and recovery used throughout the book. Skill outcomes are fed back so that the plan can be halted or replanned on failure.</li>
+</ol>
+<p>The following sketch shows the core of the planner node. Detail such as prompt construction and the action clients for each skill lives in the companion code; the excerpt highlights the structure, in particular that validation stands between the model and execution.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> json</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> rclpy</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> rclpy.node <span class="im">import</span> Node</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> std_msgs.msg <span class="im">import</span> String</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> LLMPlannerNode(Node):</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Turns a natural-language command into a validated plan of robot skills."""</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, llm_client, skill_library, world_model, safety_policy):</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>        <span class="bu">super</span>().<span class="fu">__init__</span>(<span class="st">"llm_planner"</span>)</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.llm <span class="op">=</span> llm_client            <span class="co"># wraps the model API or a local model</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.skills <span class="op">=</span> skill_library      <span class="co"># {name: skill_executor}</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.world <span class="op">=</span> world_model         <span class="co"># known locations, detected objects, pose</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.safety <span class="op">=</span> safety_policy      <span class="co"># rules the plan must satisfy</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.create_subscription(String, <span class="st">"command"</span>, <span class="va">self</span>.on_command, <span class="dv">10</span>)</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> on_command(<span class="va">self</span>, msg):</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>        context <span class="op">=</span> <span class="va">self</span>.world.describe()          <span class="co"># ground the model in the robot's state</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>        prompt <span class="op">=</span> <span class="va">self</span>.build_prompt(msg.data, <span class="bu">list</span>(<span class="va">self</span>.skills), context)</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>        <span class="cf">try</span>:</span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>            plan <span class="op">=</span> json.loads(<span class="va">self</span>.llm.complete(prompt))[<span class="st">"plan"</span>]</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>        <span class="cf">except</span> (json.JSONDecodeError, <span class="pp">KeyError</span>):</span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="va">self</span>.request_clarification(<span class="st">"I could not form a valid plan."</span>)</span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>        ok, reason <span class="op">=</span> <span class="va">self</span>.validate(plan)</span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="kw">not</span> ok:</span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> <span class="va">self</span>.request_clarification(reason)</span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>        <span class="va">self</span>.execute(plan)</span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> validate(<span class="va">self</span>, plan):</span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> step <span class="kw">in</span> plan:</span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>            name <span class="op">=</span> step.get(<span class="st">"skill"</span>)</span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> name <span class="kw">not</span> <span class="kw">in</span> <span class="va">self</span>.skills:</span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a>                <span class="cf">return</span> <span class="va">False</span>, <span class="ss">f"Unknown skill: </span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">."</span></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a>            ok, reason <span class="op">=</span> <span class="va">self</span>.skills[name].check_args(step.get(<span class="st">"args"</span>, {}), <span class="va">self</span>.world)</span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="kw">not</span> ok:</span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>                <span class="cf">return</span> <span class="va">False</span>, reason</span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="va">self</span>.safety.approve(plan)        <span class="co"># e.g. no restricted zones, human present</span></span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> execute(<span class="va">self</span>, plan):</span>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> step <span class="kw">in</span> plan:</span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a>            result <span class="op">=</span> <span class="va">self</span>.skills[step[<span class="st">"skill"</span>]].run(step.get(<span class="st">"args"</span>, {}))</span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="kw">not</span> result.succeeded:</span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a>                <span class="va">self</span>.get_logger().warn(<span class="ss">f"Skill </span><span class="sc">{</span>step[<span class="st">'skill'</span>]<span class="sc">}</span><span class="ss"> failed; halting plan."</span>)</span>
+<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a>                <span class="cf">return</span>                          <span class="co"># halt and, optionally, trigger replanning</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Two design choices in this sketch are worth naming. First, the model returns a <em>plan</em>, not a motor command; the mapping from a plan step to physical motion is performed by tested skill executors, not by the model. Second, <code>validate</code> runs unconditionally before <code>execute</code>, so no model output reaches an actuator without passing the skill, argument, and safety checks. These two choices are what make an unpredictable component safe to use in a physical system.</p>
+</section>
+<section id="limitations-and-safety" class="level2" data-number="16.8">
+<h2 data-number="16.8" class="anchored" data-anchor-id="limitations-and-safety"><span class="header-section-number">16.8</span> Limitations and safety</h2>
+<p>Language models fail in characteristic ways, and a robotics engineer must design for those failures rather than assume they will not occur. The physical consequences of a mistake are what distinguish this setting from a chatbot: an erroneous sentence is harmless, whereas an erroneous action can damage property or injure a person.</p>
+<p><strong>Hallucination.</strong> A model may produce fluent, confident output that is simply false — referencing a “charging dock” that does not exist, or inventing a room absent from the map. Because the model predicts plausible text rather than retrieving verified fact, hallucination is not a bug to be patched but an intrinsic property. The defence is the validation layer: every entity the plan references is checked against the robot’s actual world model, and any reference that cannot be grounded is rejected.</p>
+<p><strong>Ambiguity.</strong> Natural commands are frequently underspecified. “Bring me a cup” when several cups are visible, or “go over there” without a resolvable referent, cannot be executed safely by guessing. The correct behaviour is for the robot to detect the ambiguity and ask a clarifying question rather than act on an arbitrary interpretation.</p>
+<p><strong>Latency and cost.</strong> Invoking a large model, particularly a remote one, takes from hundreds of milliseconds to several seconds — far too slow for a control loop, and subject to network failure when the model is hosted remotely. This is the structural reason the model sits outside the real-time loop: planning is infrequent and can tolerate latency, whereas obstacle avoidance and motor control cannot. The reactive safety layers of <a href="12-reflexes-state-machines.html" class="quarto-xref"><span>Chapter 12</span></a> continue to run at full rate regardless of what the planner is doing.</p>
+<p><strong>Non-determinism and prompt sensitivity.</strong> The same command may yield different plans on different invocations, and small changes in wording can change behaviour. Testing must therefore treat the model as a stochastic component, exercising it over many phrasings rather than assuming a single input maps to a single output.</p>
+<div class="callout callout-style-default callout-important callout-titled" title="Guardrails are not optional">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Important</span>Guardrails are not optional
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The soundness of a language-driven robot rests not on the model being correct but on the system being safe <em>when the model is wrong</em>. Guardrails must be enforced in deterministic code that the model cannot override: a validation layer that rejects ungrounded or malformed plans, a safety policy that forbids restricted actions and zones, an independent collision-avoidance layer that runs continuously, and a human-confirmation step for any high-consequence action. A plan the model proposes is a <em>suggestion</em>; whether it executes is decided by code you can audit and test.</p>
+</div>
+</div>
+<p>A useful mental model is <em>trust but verify</em>, or more precisely, <em>do not trust — verify</em>. The model is treated as an untrusted source of proposals. Everything it produces passes through deterministic checks before it affects the world, and the low-level safety behaviours of earlier chapters remain the ultimate authority over the robot’s motion.</p>
+</section>
+<section id="embodied-ai-and-robot-foundation-models" class="level2" data-number="16.9">
+<h2 data-number="16.9" class="anchored" data-anchor-id="embodied-ai-and-robot-foundation-models"><span class="header-section-number">16.9</span> Embodied AI and robot foundation models</h2>
+<p>The pattern developed above — a language model that reasons over a fixed library of hand-built skills — is the pragmatic state of the art, but the research frontier is moving toward models that are themselves <em>embodied</em>. This section is deliberately conceptual: specific models and interfaces in this area change rapidly, and the durable understanding is in the ideas rather than in any current tool.</p>
+<p><strong>Embodied AI</strong> is the study of intelligence that arises through a body interacting with a physical environment, in contrast to systems that operate only on disembodied data. Its central premise is that many aspects of intelligence — grounding, physical common sense, cause and effect — are difficult to acquire from passive text and images alone, and are learned more naturally by an agent that acts and observes the results. A language model grounded through the architecture above is a first step; a fully embodied model would learn the grounding itself from experience.</p>
+<p><strong>Robot foundation models</strong> extend the foundation-model idea from text to robot behaviour. Rather than a separate perception model, planner, and controller, a single large model is trained on large, diverse datasets of robot interaction — often paired with language and vision — to map directly from sensor observations and a language instruction to actions. Vision-language-action (VLA) models are the prominent instance of this direction: they extend a vision-language model with an action output, so that the same network that can describe a scene can also produce the motor commands to act in it. The aspiration mirrors what happened in language: a single model, pretrained broadly, that transfers to many tasks and robots with little task-specific engineering.</p>
+<p>Where the field is heading, stated at the level of ideas that will outlast particular systems: toward greater <strong>generality</strong>, so that one model serves many tasks and embodiments rather than one skill each; toward <strong>learned grounding</strong>, so that the connection between language and the physical world is acquired from data rather than engineered by hand; and toward <strong>scaling laws for robotics</strong>, the open question of whether the reliable improvement-with-scale seen in language will hold for embodied behaviour, where data is far scarcer and mistakes are physical. For the foreseeable future, the disciplined pattern of this chapter — a capable but fallible model proposing, and verified deterministic code disposing — remains the responsible way to put language at the centre of a robot.</p>
+</section>
+<section id="hands-on-project-a-conversational-robot" class="level2" data-number="16.10">
+<h2 data-number="16.10" class="anchored" data-anchor-id="hands-on-project-a-conversational-robot"><span class="header-section-number">16.10</span> Hands-on project: a conversational robot</h2>
+<p>This project builds a conversational robot that accepts a natural-language command, plans with a language model, and executes a navigation or fetch task under a safety guardrail. It integrates the perception of Part III, the navigation of <a href="11-autonomous-navigation-nav2.html" class="quarto-xref"><span>Chapter 11</span></a>, and the decision-making of <a href="13-behavior-trees-planning.html" class="quarto-xref"><span>Chapter 13</span></a> under a language interface, and it is the direct precursor to the capstone of <a href="17-capstone-intelligent-robot.html" class="quarto-xref"><span>Chapter 17</span></a>. Companion code and skill implementations are in <code>code/ch16-llm/</code>.</p>
+<p>Build the system in stages, testing each before adding the next.</p>
+<ol type="1">
+<li><strong>Skill library.</strong> Implement a small set of grounded skills as ROS 2 actions or behaviours: at minimum <code>navigate_to(location)</code> wrapping the Nav2 client from <a href="11-autonomous-navigation-nav2.html" class="quarto-xref"><span>Chapter 11</span></a>, <code>detect(object)</code> wrapping the detector from <a href="08-deep-learning-object-detection.html" class="quarto-xref"><span>Chapter 8</span></a>, and <code>say(message)</code>. Give each a well-defined argument check.</li>
+<li><strong>World model.</strong> Maintain a node that publishes the robot’s current context: the named locations in the map, the objects currently detected, and the robot’s pose. This is the grounding the planner will condition on.</li>
+<li><strong>Command intake.</strong> Provide a typed-text interface first. Optionally add speech-to-text so the command can be spoken; keep transcription separate from planning so each can be tested alone.</li>
+<li><strong>Planner node.</strong> Build the <code>LLMPlannerNode</code> above. Construct a prompt that states the goal, lists the available skills with their argument types, and includes the world context, and instruct the model to return only a JSON plan of skills.</li>
+<li><strong>Validation and guardrail.</strong> Before executing, verify the plan is well-formed, that every skill and location exists, and that it satisfies a safety policy — for example, refusing to enter a location marked restricted, and requiring explicit confirmation before any action near a detected person.</li>
+<li><strong>Execution and feedback.</strong> Execute the plan step by step, reporting progress via <code>say</code>, halting on any skill failure, and asking a clarifying question whenever the command is ambiguous or the plan is rejected.</li>
+</ol>
+<p>Demonstrate the robot completing a multi-step spoken command such as “go to the kitchen and tell me if you see a cup,” and demonstrate that it <em>refuses</em> an ungrounded or unsafe command — for instance, one naming a room absent from the map — rather than acting on it.</p>
+</section>
+<section id="exercises" class="level2" data-number="16.11">
+<h2 data-number="16.11" class="anchored" data-anchor-id="exercises"><span class="header-section-number">16.11</span> Exercises</h2>
+<ol type="1">
+<li>⭐ Extend the robot’s repertoire by prompting alone: without changing any code, add support for a new compound command by adjusting only the skill descriptions and instructions in the prompt, and report which new commands now succeed.</li>
+<li>⭐⭐ Implement a guardrail that blocks unsafe or ambiguous instructions. It should detect when a referenced object or location cannot be grounded in the world model, or when a command admits more than one interpretation, and respond with a specific clarifying question rather than executing.</li>
+<li>⭐⭐ Measure the model as a stochastic component: issue the same ten commands ten times each, record how often the generated plan is valid and correct, and discuss the sources of variation and their implications for testing.</li>
+<li>⭐⭐⭐ Combine a VLM detection with an LLM plan end to end: use a vision-language model to ground an open-vocabulary phrase (“the red mug next to the laptop”) to an object in the camera image, feed the grounded result into the LLM planner, and have the robot navigate to and report on the object. Analyse the failure modes introduced at each stage and how your guardrails contain them.</li>
+</ol>
+</section>
+<section id="summary" class="level2" data-number="16.12">
+<h2 data-number="16.12" class="anchored" data-anchor-id="summary"><span class="header-section-number">16.12</span> Summary</h2>
+<p>Large language models are next-token predictors trained on vast text corpora; their breadth of competence is an emergent by-product of that objective, not evidence of understanding or intent. Vision-language models extend this to images, enabling open-vocabulary perception that complements the fixed-vocabulary detectors of <a href="08-deep-learning-object-detection.html" class="quarto-xref"><span>Chapter 8</span></a>. Used in a robot, these models must be <em>grounded</em> — their symbols connected to the robot’s real sensors, actuators, and world representations. The most effective pattern is LLM-as-planner: the model decomposes a natural-language goal into an ordered plan drawn from a fixed library of tested skills, which behaviour trees (<a href="13-behavior-trees-planning.html" class="quarto-xref"><span>Chapter 13</span></a>) then execute robustly. A sound architecture keeps the model outside the real-time loop, converts its output into a validated structured plan, and places deterministic guardrails between the model and every actuator, because the system must remain safe precisely when the model is wrong. Beyond this pragmatic pattern, the field is moving toward embodied AI and robot foundation models that learn grounding and action directly from experience — a promising direction in which the discipline of proposing-and-verifying remains essential.</p>
+<p><strong>Key terms:</strong> large language model, token, pretraining, emergent capability, transformer, prompt, vision-language model, open-vocabulary perception, grounding, LLM-as-planner, skill library, guardrail, hallucination, embodied AI, robot foundation model, vision-language-action model.</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../chapters/15-reinforcement-learning-control.html" class="pagination-link" aria-label="Reinforcement Learning for Robot Control">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Reinforcement Learning for Robot Control</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../chapters/17-capstone-intelligent-robot.html" class="pagination-link" aria-label="Capstone: Build a Complete Intelligent Robot">
+        <span class="nav-page-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Capstone: Build a Complete Intelligent Robot</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/your-username/book/edit/main/chapters/16-language-llm-vlm-agents.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/your-username/book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>

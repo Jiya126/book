@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.38">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>6&nbsp; Describing and Simulating a Robot – Building Intelligent Robots</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../chapters/07-computer-vision.html" rel="next">
+<link href="../chapters/05-nodes-topics-services-actions.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-67d0cd22cf25cf1028e4887fff0a232d.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+
+
+<link rel="stylesheet" href="../styles.css">
+</head>
+
+<body class="nav-sidebar docked quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/04-getting-started-ros2.html">Part II — ROS 2: The Robot’s Nervous System</a></li><li class="breadcrumb-item"><a href="../chapters/06-describing-simulating-robots.html"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Describing and Simulating a Robot</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Building Intelligent Robots</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/your-username/book" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <div class="dropdown">
+      <a href="" title="Download" id="quarto-navigation-tool-dropdown-0" class="quarto-navigation-tool dropdown-toggle px-1" data-bs-toggle="dropdown" aria-expanded="false" role="link" aria-label="Download"><i class="bi bi-download"></i></a>
+      <ul class="dropdown-menu" aria-labelledby="quarto-navigation-tool-dropdown-0">
+          <li>
+            <a class="dropdown-item sidebar-tools-main-item" href="../Building-Intelligent-Robots.pdf">
+              <i class="bi bi-file-pdf pe-1"></i>
+            Download PDF
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item sidebar-tools-main-item" href="../Building-Intelligent-Robots.epub">
+              <i class="bi bi-journal pe-1"></i>
+            Download ePub
+            </a>
+          </li>
+      </ul>
+    </div>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part I — Foundations</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/01-what-is-a-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">What Is a Robot, Really?</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/02-anatomy-of-a-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Anatomy of a Robot: Sensors, Actuators, and Compute</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/03-the-math-you-need.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">The Math You Actually Need</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part II — ROS 2: The Robot’s Nervous System</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/04-getting-started-ros2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Getting Started with ROS 2</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/05-nodes-topics-services-actions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Nodes, Topics, Services, and Actions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/06-describing-simulating-robots.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Describing and Simulating a Robot</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part III — Perception: Giving Robots Senses</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/07-computer-vision.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Computer Vision for Robots</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/08-deep-learning-object-detection.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Deep Learning for Perception: Object Detection</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/09-sensor-fusion-state-estimation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Sensor Fusion and State Estimation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part IV — Navigation: Moving with Purpose</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/10-localization-mapping-slam.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Localization and Mapping (SLAM)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/11-autonomous-navigation-nav2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Autonomous Navigation with Nav2</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part V — Decision-Making: The Robot’s Brain</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/12-reflexes-state-machines.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">From Reflexes to State Machines</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/13-behavior-trees-planning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Behaviour Trees and Task Planning</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part VI — Learning: Robots That Improve</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/14-machine-learning-foundations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Machine Learning Foundations for Robotics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/15-reinforcement-learning-control.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Reinforcement Learning for Robot Control</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part VII — The Frontier: Modern AI-Powered Robots</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-7" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/16-language-llm-vlm-agents.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Language and Robots: LLM &amp; VLM Agents</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/17-capstone-intelligent-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Capstone: Build a Complete Intelligent Robot</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="false">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-8" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/a-setup-troubleshooting.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Environment Setup &amp; Troubleshooting</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/b-python-linux-refresher.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Python &amp; Linux Refresher</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/c-math-reference.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Math Reference</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/d-sim-to-real-hardware.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">From Simulation to Real Hardware</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/e-where-to-go-next.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Where to Go Next</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#introduction" id="toc-introduction" class="nav-link active" data-scroll-target="#introduction"><span class="header-section-number">6.1</span> Introduction</a></li>
+  <li><a href="#describing-a-robot-with-urdf" id="toc-describing-a-robot-with-urdf" class="nav-link" data-scroll-target="#describing-a-robot-with-urdf"><span class="header-section-number">6.2</span> Describing a robot with URDF</a>
+  <ul class="collapse">
+  <li><a href="#links" id="toc-links" class="nav-link" data-scroll-target="#links"><span class="header-section-number">6.2.1</span> Links</a></li>
+  <li><a href="#joints" id="toc-joints" class="nav-link" data-scroll-target="#joints"><span class="header-section-number">6.2.2</span> Joints</a></li>
+  <li><a href="#xacro" id="toc-xacro" class="nav-link" data-scroll-target="#xacro"><span class="header-section-number">6.2.3</span> Xacro</a></li>
+  </ul></li>
+  <li><a href="#the-tf2-transform-system" id="toc-the-tf2-transform-system" class="nav-link" data-scroll-target="#the-tf2-transform-system"><span class="header-section-number">6.3</span> The TF2 transform system</a>
+  <ul class="collapse">
+  <li><a href="#why-transforms-are-time-stamped" id="toc-why-transforms-are-time-stamped" class="nav-link" data-scroll-target="#why-transforms-are-time-stamped"><span class="header-section-number">6.3.1</span> Why transforms are time-stamped</a></li>
+  </ul></li>
+  <li><a href="#launch-files" id="toc-launch-files" class="nav-link" data-scroll-target="#launch-files"><span class="header-section-number">6.4</span> Launch files</a></li>
+  <li><a href="#simulation-with-gazebo-and-rviz" id="toc-simulation-with-gazebo-and-rviz" class="nav-link" data-scroll-target="#simulation-with-gazebo-and-rviz"><span class="header-section-number">6.5</span> Simulation with Gazebo and RViz</a></li>
+  <li><a href="#ros2_control-basics" id="toc-ros2_control-basics" class="nav-link" data-scroll-target="#ros2_control-basics"><span class="header-section-number">6.6</span> <code>ros2_control</code> basics</a></li>
+  <li><a href="#hands-on-project-model-and-drive-a-differential-drive-robot" id="toc-hands-on-project-model-and-drive-a-differential-drive-robot" class="nav-link" data-scroll-target="#hands-on-project-model-and-drive-a-differential-drive-robot"><span class="header-section-number">6.7</span> Hands-on project: model and drive a differential-drive robot</a></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">6.8</span> Exercises</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">6.9</span> Summary</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/your-username/book/edit/main/chapters/06-describing-simulating-robots.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/your-username/book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/04-getting-started-ros2.html">Part II — ROS 2: The Robot’s Nervous System</a></li><li class="breadcrumb-item"><a href="../chapters/06-describing-simulating-robots.html"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Describing and Simulating a Robot</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-sim" class="quarto-section-identifier"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Describing and Simulating a Robot</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-tip callout-titled" title="Learning objectives">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Learning objectives
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>By the end of this chapter you will be able to:</p>
+<ul>
+<li>Describe a robot’s physical structure in URDF, distinguishing its links and joints and their visual, collision, and inertial properties.</li>
+<li>Explain the TF2 transform tree, why transforms are time-stamped, and how frames relate a robot’s parts and its sensors to the world.</li>
+<li>Write launch files that start and configure a multi-node system reproducibly.</li>
+<li>Spawn a robot in the Gazebo simulator, visualize its state and sensors in RViz, and drive it with teleoperation.</li>
+<li>Explain the role of <code>ros2_control</code> in mediating between commands and simulated (or real) actuators.</li>
+</ul>
+</div>
+</div>
+<section id="introduction" class="level2" data-number="6.1">
+<h2 data-number="6.1" class="anchored" data-anchor-id="introduction"><span class="header-section-number">6.1</span> Introduction</h2>
+<p>The two preceding chapters established how ROS 2 programs are organized and how they communicate. This chapter uses that machinery to bring a complete robot into existence — first as a formal description of its body, then as a moving system inside a physics simulator. Working in simulation is not a compromise made for want of hardware; it is the standard practice of modern robotics. A simulator lets a developer test perception, control, and navigation against repeatable, fault-free, and physically plausible conditions before committing to hardware, and it lets an entire book’s worth of projects run on a laptop. The concerns of transferring what works in simulation to a physical machine are taken up in <a href="../appendices/d-sim-to-real-hardware.html" class="quarto-xref"><span>Chapter 21</span></a>; until then, every robot in this book lives in simulation.</p>
+<p>Four ideas structure the chapter. A robot’s body is described declaratively in <strong>URDF</strong>. The spatial relationships among its parts, its sensors, and the world are tracked by the <strong>TF2</strong> transform system. A system of nodes is brought up reproducibly by a <strong>launch file</strong>. And the described robot is embodied in the <strong>Gazebo</strong> simulator, observed in <strong>RViz</strong>, and actuated through <strong><code>ros2_control</code></strong>. The chapter’s project assembles all four into the simulated differential-drive robot that serves as the running example for the rest of the book.</p>
+</section>
+<section id="describing-a-robot-with-urdf" class="level2" data-number="6.2">
+<h2 data-number="6.2" class="anchored" data-anchor-id="describing-a-robot-with-urdf"><span class="header-section-number">6.2</span> Describing a robot with URDF</h2>
+<p>A robot’s software must know the robot’s physical structure: how long each link is, where the joints are, where each sensor sits. This information is captured in the <strong>Unified Robot Description Format (URDF)</strong>, an XML format that describes a robot as a collection of rigid bodies connected by joints.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>URDF (Unified Robot Description Format)</strong> is an XML specification of a robot’s kinematic and dynamic structure. It describes the robot as a set of <strong>links</strong> (rigid bodies) joined by <strong>joints</strong> (the movable or fixed connections between links), together with each link’s visual appearance, collision geometry, and mass properties.</p>
+</div>
+</div>
+<section id="links" class="level3" data-number="6.2.1">
+<h3 data-number="6.2.1" class="anchored" data-anchor-id="links"><span class="header-section-number">6.2.1</span> Links</h3>
+<p>A <strong>link</strong> represents a single rigid part of the robot — a wheel, a chassis, a sensor housing. Each link carries up to three descriptions of itself, serving different purposes:</p>
+<ul>
+<li><strong>Visual</strong> geometry is what is drawn for a human observer, in RViz or Gazebo. It may be a simple primitive (box, cylinder, sphere) or a detailed mesh, and its fidelity affects only appearance.</li>
+<li><strong>Collision</strong> geometry is what the physics engine uses to detect contact. It is usually a simpler shape than the visual geometry, because collision checking against detailed meshes is expensive; a coarse box that encloses an intricate part is often the right trade-off.</li>
+<li><strong>Inertial</strong> properties — mass and the inertia tensor — govern how the link responds to forces in simulation. Omitting or misstating them is a frequent cause of simulations that behave unphysically, such as a robot that jitters or tips over without cause.</li>
+</ul>
+<p>A minimal link definition for the robot’s chassis illustrates the three elements:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode xml code-with-copy"><code class="sourceCode xml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>&lt;<span class="kw">link</span> <span class="ot">name=</span><span class="st">"base_link"</span>&gt;</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  &lt;<span class="kw">visual</span>&gt;</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    &lt;<span class="kw">geometry</span>&gt;&lt;<span class="kw">box</span> <span class="ot">size=</span><span class="st">"0.4 0.3 0.1"</span>/&gt;&lt;/<span class="kw">geometry</span>&gt;</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  &lt;/<span class="kw">visual</span>&gt;</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  &lt;<span class="kw">collision</span>&gt;</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    &lt;<span class="kw">geometry</span>&gt;&lt;<span class="kw">box</span> <span class="ot">size=</span><span class="st">"0.4 0.3 0.1"</span>/&gt;&lt;/<span class="kw">geometry</span>&gt;</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  &lt;/<span class="kw">collision</span>&gt;</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  &lt;<span class="kw">inertial</span>&gt;</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    &lt;<span class="kw">mass</span> <span class="ot">value=</span><span class="st">"5.0"</span>/&gt;</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    &lt;<span class="kw">inertia</span> <span class="ot">ixx=</span><span class="st">"0.05"</span> <span class="ot">ixy=</span><span class="st">"0.0"</span> <span class="ot">ixz=</span><span class="st">"0.0"</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>             <span class="ot">iyy=</span><span class="st">"0.05"</span> <span class="ot">iyz=</span><span class="st">"0.0"</span> <span class="ot">izz=</span><span class="st">"0.08"</span>/&gt;</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>  &lt;/<span class="kw">inertial</span>&gt;</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>&lt;/<span class="kw">link</span>&gt;</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="joints" class="level3" data-number="6.2.2">
+<h3 data-number="6.2.2" class="anchored" data-anchor-id="joints"><span class="header-section-number">6.2.2</span> Joints</h3>
+<p>A <strong>joint</strong> connects two links — a <em>parent</em> and a <em>child</em> — and defines how the child may move relative to the parent. The joint’s <code>origin</code> places the child’s frame relative to the parent’s, which is how the robot’s geometry is assembled: the wheels are positioned by the origins of the joints that attach them to the chassis. The joint’s <code>type</code> determines the permitted motion. The types used most in mobile robotics are the following.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Joint type</th>
+<th>Motion allowed</th>
+<th>Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>fixed</code></td>
+<td>None; rigidly attached</td>
+<td>Mounting a sensor to the chassis</td>
+</tr>
+<tr class="even">
+<td><code>continuous</code></td>
+<td>Unlimited rotation about an axis</td>
+<td>A driven wheel</td>
+</tr>
+<tr class="odd">
+<td><code>revolute</code></td>
+<td>Rotation about an axis, within limits</td>
+<td>An arm joint</td>
+</tr>
+<tr class="even">
+<td><code>prismatic</code></td>
+<td>Linear sliding, within limits</td>
+<td>A linear actuator</td>
+</tr>
+</tbody>
+</table>
+<p>A continuous joint attaching the left wheel to the chassis, offset to the side and rotating about the wheel’s axle, is written:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode xml code-with-copy"><code class="sourceCode xml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>&lt;<span class="kw">joint</span> <span class="ot">name=</span><span class="st">"left_wheel_joint"</span> <span class="ot">type=</span><span class="st">"continuous"</span>&gt;</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  &lt;<span class="kw">parent</span> <span class="ot">link=</span><span class="st">"base_link"</span>/&gt;</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  &lt;<span class="kw">child</span> <span class="ot">link=</span><span class="st">"left_wheel"</span>/&gt;</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>  &lt;<span class="kw">origin</span> <span class="ot">xyz=</span><span class="st">"0.0 0.16 0.0"</span> <span class="ot">rpy=</span><span class="st">"0 0 0"</span>/&gt;</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>  &lt;<span class="kw">axis</span> <span class="ot">xyz=</span><span class="st">"0 1 0"</span>/&gt;</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>&lt;/<span class="kw">joint</span>&gt;</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The links and joints together form a <strong>tree</strong>: every link except the root has exactly one parent joint, and there are no cycles. This tree is the robot’s kinematic structure, and — as the next section shows — it is precisely the structure that the TF2 system tracks at runtime.</p>
+</section>
+<section id="xacro" class="level3" data-number="6.2.3">
+<h3 data-number="6.2.3" class="anchored" data-anchor-id="xacro"><span class="header-section-number">6.2.3</span> Xacro</h3>
+<p>Written by hand, URDF is verbose and repetitive: the left and right wheels differ only in a sign, yet each must be fully specified. <strong>Xacro</strong> (XML macros) is a preprocessor that adds constants, arithmetic, and macros to URDF, so that a wheel can be defined once as a macro and instantiated twice with different parameters. Xacro is expanded into plain URDF before use and is standard practice for any non-trivial robot; the companion code uses it, and the project below notes where.</p>
+</section>
+</section>
+<section id="the-tf2-transform-system" class="level2" data-number="6.3">
+<h2 data-number="6.3" class="anchored" data-anchor-id="the-tf2-transform-system"><span class="header-section-number">6.3</span> The TF2 transform system</h2>
+<p>A robot is a collection of parts, each with its own coordinate frame, all moving relative to one another and to the world. A laser scanner reports distances in the scanner’s frame; the navigation system needs those obstacles expressed in the map’s frame; the wheels turn in their own frames relative to the chassis. Relating quantities across these frames — and doing so consistently as the robot moves — is a pervasive need, and ROS 2 addresses it with a dedicated subsystem, <strong>TF2</strong>.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>TF2</strong> is the ROS 2 transform library. It maintains a time-indexed tree of coordinate frames and the transforms between them, and it answers queries of the form: what is the pose of frame <em>A</em> expressed in frame <em>B</em>, at time <em>t</em>? Every frame has exactly one parent, so the transform between any two frames is found by composing transforms along the path connecting them in the tree.</p>
+</div>
+</div>
+<p>The transform tree mirrors the robot’s structure but extends beyond its body. A typical mobile-robot tree runs <code>map → odom → base_link → (wheels, sensors)</code>: the world <code>map</code> frame, an <code>odom</code> frame that drifts smoothly with wheel odometry, the robot’s <code>base_link</code>, and beneath it the frames of each wheel and sensor. Nodes <em>broadcast</em> transforms onto this tree — the <code>robot_state_publisher</code> node reads the URDF and publishes the fixed and joint-driven transforms of the robot’s body, while localization (<a href="10-localization-mapping-slam.html" class="quarto-xref"><span>Chapter 10</span></a>) publishes the <code>map → odom</code> transform — and any node can <em>look up</em> the transform between any two frames. <a href="#fig-tf-tree" class="quarto-xref">Figure&nbsp;<span>6.1</span></a> shows a representative tree.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div id="fig-tf-tree" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-tf-tree-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div>
+<pre class="mermaid mermaid-js" data-label="fig-tf-tree">%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '18px'}, 'flowchart': {'curve': 'linear', 'nodeSpacing': 55, 'rankSpacing': 65, 'diagramPadding': 22, 'padding': 14, 'useMaxWidth': true}}}%%
+flowchart TD
+  map["map"]:::ext --&gt; odom["odom"]:::think
+  odom --&gt; base["base_link"]:::decide
+  base --&gt; laser["laser_frame"]:::sense
+  base --&gt; cam["camera_frame"]:::sense
+  base --&gt; imu["imu_frame"]:::sense
+  classDef sense fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20;
+  classDef think fill:#E3F2FD,stroke:#1565C0,color:#0D47A1;
+  classDef decide fill:#FFF8E1,stroke:#F9A825,color:#E65100;
+  classDef ext fill:#ECEFF1,stroke:#546E7A,color:#263238;
+</pre>
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-tf-tree-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;6.1: A typical TF2 transform tree relating the map, odometry, robot body, and sensor frames.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<section id="why-transforms-are-time-stamped" class="level3" data-number="6.3.1">
+<h3 data-number="6.3.1" class="anchored" data-anchor-id="why-transforms-are-time-stamped"><span class="header-section-number">6.3.1</span> Why transforms are time-stamped</h3>
+<p>The single most important property of TF2 is that every transform is <strong>stamped with the time at which it held</strong>. A robot’s frames are in constant motion, and sensor data arrives with latency, so relating two quantities requires knowing not just <em>how</em> the frames relate but <em>when</em>. Consider fusing a laser scan with the robot’s pose: the scan was captured at the instant the beam swept the room, and the correct pose to pair with it is the pose at <em>that</em> instant, not the pose now. Because TF2 stores a short history of each transform, a node can request the transform “at the time the scan was taken” and obtain a physically correct answer, interpolating between stored samples as needed.</p>
+<div class="callout callout-style-default callout-important callout-titled" title="Time is not an afterthought">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Important</span>Time is not an afterthought
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Beginners frequently treat transforms as if they were static, looking up “the” pose of a sensor and pairing it with data of a different age. In a moving robot this produces errors that grow with speed and latency and that are notoriously hard to diagnose, because the geometry is correct and only the <em>timing</em> is wrong. Following the diagnostic method of <a href="01-what-is-a-robot.html" class="quarto-xref"><span>Chapter 1</span></a>, a perception result that is subtly and consistently displaced — especially when the robot moves fast — should prompt an immediate check of transform timestamps. Always request a transform at the timestamp of the data it will be combined with.</p>
+</div>
+</div>
+<p>A related failure is a <strong>broken tree</strong>: if some node fails to publish a transform, the tree splits into disconnected pieces and any lookup that must cross the gap fails. The command <code>ros2 run tf2_tools view_frames</code> renders the current tree to a file, making a missing link immediately visible; it is the first tool to reach for when a transform lookup fails.</p>
+</section>
+</section>
+<section id="launch-files" class="level2" data-number="6.4">
+<h2 data-number="6.4" class="anchored" data-anchor-id="launch-files"><span class="header-section-number">6.4</span> Launch files</h2>
+<p>The robot described so far already requires several nodes running together — <code>robot_state_publisher</code>, the simulator, a teleoperation node, and more — each needing its own parameters and, sometimes, topic remappings. Starting these by hand in separate terminals, in the right order, with the right arguments, is tedious and error-prone. A <strong>launch file</strong> solves this by describing an entire system declaratively and bringing it up with one command.</p>
+<p>In ROS 2, launch files are typically written in Python, which makes them programmable: they can compute parameters, read the URDF from disk, include other launch files, and conditionally start nodes. A launch file returns a <code>LaunchDescription</code> listing the actions to perform. The following excerpt starts the <code>robot_state_publisher</code> with a robot description and a teleoperation node:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> launch <span class="im">import</span> LaunchDescription</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> launch_ros.actions <span class="im">import</span> Node</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> generate_launch_description():</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> LaunchDescription([</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>        Node(</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>            package<span class="op">=</span><span class="st">"robot_state_publisher"</span>,</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>            executable<span class="op">=</span><span class="st">"robot_state_publisher"</span>,</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>            parameters<span class="op">=</span>[{<span class="st">"robot_description"</span>: robot_description_xml}],</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>        ),</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>        Node(</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>            package<span class="op">=</span><span class="st">"teleop_twist_keyboard"</span>,</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>            executable<span class="op">=</span><span class="st">"teleop_twist_keyboard"</span>,</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>            output<span class="op">=</span><span class="st">"screen"</span>,</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>            prefix<span class="op">=</span><span class="st">"xterm -e"</span>,  <span class="co"># run in its own terminal for key input</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>        ),</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>    ])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Launched with <code>ros2 launch &lt;package&gt; &lt;file&gt;</code> (introduced in <a href="04-getting-started-ros2.html" class="quarto-xref"><span>Chapter 4</span></a>), such a file brings up the whole system reproducibly. Launch files are how every multi-node project in this book is started, and the companion code for each chapter provides one.</p>
+</section>
+<section id="simulation-with-gazebo-and-rviz" class="level2" data-number="6.5">
+<h2 data-number="6.5" class="anchored" data-anchor-id="simulation-with-gazebo-and-rviz"><span class="header-section-number">6.5</span> Simulation with Gazebo and RViz</h2>
+<p>A URDF describes a robot but does not make it move; for that the robot must be placed in a world governed by physics. <strong>Gazebo</strong> is the simulator used throughout this book. It provides a physics engine that integrates the robot’s dynamics — applying the inertial properties from the URDF — a rendering of the world, and, critically, simulated <strong>sensors and actuators</strong> that publish and subscribe to ordinary ROS 2 topics. This last point is what makes simulation so valuable: a Gazebo-simulated laser publishes the same <code>sensor_msgs/LaserScan</code> messages as a real one, so the perception and navigation code developed against the simulator is the very same code that will run on hardware.</p>
+<p>A common confusion deserves clarifying. Gazebo and RViz look superficially similar — both show a three-dimensional robot — but they do fundamentally different things.</p>
+<div class="callout callout-style-default callout-important callout-titled" title="Gazebo simulates; RViz visualizes">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Important</span>Gazebo simulates; RViz visualizes
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>Gazebo</strong> is a <em>simulator</em>: it computes physics and generates sensor data, standing in for the real world. <strong>RViz</strong> is a <em>visualizer</em>: it draws what the robot’s software believes to be true — the transform tree, the incoming laser scans, the planned path, the map — from the ROS 2 topics and TF2. Gazebo answers “what is physically happening”; RViz answers “what does the robot think is happening.” Confusing the two leads to misreading a display; keeping them distinct is essential to debugging, because a discrepancy between them often <em>is</em> the bug.</p>
+</div>
+</div>
+<p><strong>RViz</strong> subscribes to topics and TF2 and renders them as configurable <em>displays</em>: a <code>RobotModel</code> display draws the URDF posed by the transform tree, a <code>LaserScan</code> display plots range returns as points, a <code>Path</code> display shows a planned trajectory. Because RViz shows the robot’s internal beliefs, it is the primary window into perception and navigation in later chapters, and reading it correctly is a skill developed across them.</p>
+<p>Beyond Gazebo, high-fidelity photorealistic simulation — needed for learning-based perception and control — is provided by NVIDIA Isaac Sim, which <a href="15-reinforcement-learning-control.html" class="quarto-xref"><span>Chapter 15</span></a> introduces for reinforcement learning. Gazebo remains the workhorse for the intervening chapters because it is lightweight, ROS 2-native, and sufficient for the geometry and dynamics of a wheeled robot.</p>
+</section>
+<section id="ros2_control-basics" class="level2" data-number="6.6">
+<h2 data-number="6.6" class="anchored" data-anchor-id="ros2_control-basics"><span class="header-section-number">6.6</span> <code>ros2_control</code> basics</h2>
+<p>A final layer connects commands to motion. A navigation system produces an abstract command — a desired forward and turning velocity — but a robot moves by turning individual wheels, and something must translate between the two and drive the actuators in a timed loop. That something is <strong><code>ros2_control</code></strong>, a standardized framework for robot control in ROS 2.</p>
+<p><code>ros2_control</code> separates two concerns. A <strong>hardware interface</strong> abstracts the actuators, exposing their command and state to the rest of the framework; the same controller can therefore drive a simulated robot or a physical one merely by swapping the interface underneath it. A <strong>controller</strong> implements a control law that reads state and writes commands at a fixed rate. For the differential-drive robot, the relevant controller is the standard <em>differential-drive controller</em>, which subscribes to <code>geometry_msgs/Twist</code> velocity commands on the <code>cmd_vel</code> topic, computes the corresponding left and right wheel speeds from the robot’s wheel geometry, and publishes the resulting odometry and transforms. Its counterpart, a <em>joint-state broadcaster</em>, publishes the wheel positions so that <code>robot_state_publisher</code> and TF2 reflect the robot’s true configuration.</p>
+<p>The importance of this abstraction is that the higher layers of the robot — teleoperation in this chapter, navigation in <a href="11-autonomous-navigation-nav2.html" class="quarto-xref"><span>Chapter 11</span></a> — need only publish <code>cmd_vel</code>. Whether that command turns simulated or real wheels is a matter of which hardware interface is loaded, which is exactly the property that makes simulation-first development transfer to hardware.</p>
+</section>
+<section id="hands-on-project-model-and-drive-a-differential-drive-robot" class="level2" data-number="6.7">
+<h2 data-number="6.7" class="anchored" data-anchor-id="hands-on-project-model-and-drive-a-differential-drive-robot"><span class="header-section-number">6.7</span> Hands-on project: model and drive a differential-drive robot</h2>
+<p>The objective of this project is to assemble everything in the chapter into the book’s running example: a differential-drive mobile robot, described in URDF, spawned in Gazebo, visualized in RViz, and driven by keyboard teleoperation. The complete package — Xacro description, launch files, and controller configuration — is in <code>code/ch06-sim-robot/</code>; the steps below outline the workflow it automates.</p>
+<p><strong>Step 1 — Describe the robot.</strong> Model the robot in Xacro: a <code>base_link</code> chassis, two <code>continuous</code>-joint driven wheels, and a <code>fixed</code>-joint passive caster for balance, with visual, collision, and inertial properties for each link. Confirm the description is well-formed by publishing it with <code>robot_state_publisher</code> and viewing the transform tree with <code>ros2 run tf2_tools view_frames</code>, verifying that every link appears and the tree is connected.</p>
+<p><strong>Step 2 — Spawn in Gazebo.</strong> Launch Gazebo with an empty world and spawn the robot from its description. Attach the <code>ros2_control</code> differential-drive controller and joint-state broadcaster so that the wheels are actuated and their state is published. Confirm with <code>ros2 topic list</code> that <code>cmd_vel</code> and <code>odom</code> are present.</p>
+<p><strong>Step 3 — Visualize in RViz.</strong> Start RViz and add a <code>RobotModel</code> display, a <code>TF</code> display, and an <code>Odometry</code> display. The robot should appear posed correctly, and its frames should track its motion. This confirms that the description, the transforms, and the simulator agree.</p>
+<p><strong>Step 4 — Drive.</strong> Run a teleoperation node that publishes <code>geometry_msgs/Twist</code> messages to <code>cmd_vel</code> from keyboard input.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="ex">ros2</span> run teleop_twist_keyboard teleop_twist_keyboard</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Driving the robot with the keyboard, observe it move in Gazebo and its <code>odom</code> frame follow in RViz. This closes the loop from a declarative body description to a moving, observable robot — the platform on which the perception and navigation of later parts are built.</p>
+</section>
+<section id="exercises" class="level2" data-number="6.8">
+<h2 data-number="6.8" class="anchored" data-anchor-id="exercises"><span class="header-section-number">6.8</span> Exercises</h2>
+<ol type="1">
+<li>⭐ Add a sensor to the robot. Attach a laser scanner (or a camera) to <code>base_link</code> with a <code>fixed</code> joint, give it a simulated-sensor plugin so it publishes to a topic in Gazebo, and confirm the data appears with <code>ros2 topic echo</code> and in an RViz display.</li>
+<li>⭐⭐ Deliberately break the transform tree — for instance, by preventing one transform from being published — then use <code>ros2 run tf2_tools view_frames</code> to diagnose the split, explain in terms of the tree why the affected lookups fail, and repair it.</li>
+<li>⭐⭐ Retune the robot from its launch file alone: change the wheel separation or a controller parameter without editing the URDF source, and explain how the launch file and <code>ros2_control</code> configuration made this possible.</li>
+<li>⭐⭐⭐ Visualize the robot’s live sensor data in RViz with the robot under teleoperation, and write a short account of each display you added — the topic and frame it reads, what it shows, and how, following the Gazebo-versus-RViz distinction, you would use a discrepancy between the display and the simulation to localize a fault.</li>
+</ol>
+</section>
+<section id="summary" class="level2" data-number="6.9">
+<h2 data-number="6.9" class="anchored" data-anchor-id="summary"><span class="header-section-number">6.9</span> Summary</h2>
+<p>A robot is brought into simulation through four cooperating pieces. Its physical structure is described declaratively in URDF as a tree of <em>links</em> connected by <em>joints</em>, where each link carries visual, collision, and inertial properties for rendering, contact, and dynamics respectively, and Xacro tames the format’s verbosity. The spatial relationships among the robot’s frames, its sensors, and the world are tracked by the <em>TF2</em> transform tree, whose defining feature is that transforms are time-stamped, so that data captured at different instants can be related correctly as the robot moves. <em>Launch files</em> start and configure the many nodes of a system reproducibly with one command. The described robot is embodied in the <em>Gazebo</em> simulator, which computes physics and generates ROS 2-native sensor and actuator data, while <em>RViz</em> visualizes what the robot’s software believes — a distinction central to debugging. Finally, <em><code>ros2_control</code></em> mediates between abstract velocity commands and wheel motion through a hardware interface and controller, so that the same higher-level code drives simulated and real robots alike. The differential-drive robot assembled here is the platform on which the perception (Part III) and navigation (Part IV) of the following chapters are built.</p>
+<p><strong>Key terms:</strong> URDF, link, joint, visual/collision/inertial geometry, Xacro, TF2, transform tree, time-stamped transform, launch file, Gazebo, RViz, <code>ros2_control</code>, hardware interface, controller, differential-drive controller.</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../chapters/05-nodes-topics-services-actions.html" class="pagination-link" aria-label="Nodes, Topics, Services, and Actions">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Nodes, Topics, Services, and Actions</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../chapters/07-computer-vision.html" class="pagination-link" aria-label="Computer Vision for Robots">
+        <span class="nav-page-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Computer Vision for Robots</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/your-username/book/edit/main/chapters/06-describing-simulating-robots.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/your-username/book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>

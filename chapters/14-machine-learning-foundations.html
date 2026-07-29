@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.38">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>14&nbsp; Machine Learning Foundations for Robotics – Building Intelligent Robots</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../chapters/15-reinforcement-learning-control.html" rel="next">
+<link href="../chapters/13-behavior-trees-planning.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-67d0cd22cf25cf1028e4887fff0a232d.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script src="../site_libs/quarto-diagram/mermaid.min.js"></script>
+<script src="../site_libs/quarto-diagram/mermaid-init.js"></script>
+<link href="../site_libs/quarto-diagram/mermaid.css" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../styles.css">
+</head>
+
+<body class="nav-sidebar docked quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/14-machine-learning-foundations.html">Part VI — Learning: Robots That Improve</a></li><li class="breadcrumb-item"><a href="../chapters/14-machine-learning-foundations.html"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Machine Learning Foundations for Robotics</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Building Intelligent Robots</a> 
+        <div class="sidebar-tools-main">
+    <a href="https://github.com/your-username/book" title="Source Code" class="quarto-navigation-tool px-1" aria-label="Source Code"><i class="bi bi-github"></i></a>
+    <div class="dropdown">
+      <a href="" title="Download" id="quarto-navigation-tool-dropdown-0" class="quarto-navigation-tool dropdown-toggle px-1" data-bs-toggle="dropdown" aria-expanded="false" role="link" aria-label="Download"><i class="bi bi-download"></i></a>
+      <ul class="dropdown-menu" aria-labelledby="quarto-navigation-tool-dropdown-0">
+          <li>
+            <a class="dropdown-item sidebar-tools-main-item" href="../Building-Intelligent-Robots.pdf">
+              <i class="bi bi-file-pdf pe-1"></i>
+            Download PDF
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item sidebar-tools-main-item" href="../Building-Intelligent-Robots.epub">
+              <i class="bi bi-journal pe-1"></i>
+            Download ePub
+            </a>
+          </li>
+      </ul>
+    </div>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part I — Foundations</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/01-what-is-a-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">What Is a Robot, Really?</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/02-anatomy-of-a-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Anatomy of a Robot: Sensors, Actuators, and Compute</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/03-the-math-you-need.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">The Math You Actually Need</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part II — ROS 2: The Robot’s Nervous System</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/04-getting-started-ros2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Getting Started with ROS 2</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/05-nodes-topics-services-actions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Nodes, Topics, Services, and Actions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/06-describing-simulating-robots.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Describing and Simulating a Robot</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part III — Perception: Giving Robots Senses</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/07-computer-vision.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Computer Vision for Robots</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/08-deep-learning-object-detection.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Deep Learning for Perception: Object Detection</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/09-sensor-fusion-state-estimation.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Sensor Fusion and State Estimation</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part IV — Navigation: Moving with Purpose</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-4" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/10-localization-mapping-slam.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Localization and Mapping (SLAM)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/11-autonomous-navigation-nav2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Autonomous Navigation with Nav2</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part V — Decision-Making: The Robot’s Brain</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-5" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/12-reflexes-state-machines.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">From Reflexes to State Machines</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/13-behavior-trees-planning.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Behaviour Trees and Task Planning</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true">
+ <span class="menu-text">Part VI — Learning: Robots That Improve</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-6" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/14-machine-learning-foundations.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Machine Learning Foundations for Robotics</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/15-reinforcement-learning-control.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Reinforcement Learning for Robot Control</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="false">
+ <span class="menu-text">Part VII — The Frontier: Modern AI-Powered Robots</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-7" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/16-language-llm-vlm-agents.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Language and Robots: LLM &amp; VLM Agents</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../chapters/17-capstone-intelligent-robot.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Capstone: Build a Complete Intelligent Robot</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="false">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" role="navigation" aria-expanded="false" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-8" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/a-setup-troubleshooting.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">18</span>&nbsp; <span class="chapter-title">Environment Setup &amp; Troubleshooting</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/b-python-linux-refresher.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">19</span>&nbsp; <span class="chapter-title">Python &amp; Linux Refresher</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/c-math-reference.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">20</span>&nbsp; <span class="chapter-title">Math Reference</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/d-sim-to-real-hardware.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">21</span>&nbsp; <span class="chapter-title">From Simulation to Real Hardware</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../appendices/e-where-to-go-next.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">22</span>&nbsp; <span class="chapter-title">Where to Go Next</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#introduction" id="toc-introduction" class="nav-link active" data-scroll-target="#introduction"><span class="header-section-number">14.1</span> Introduction</a></li>
+  <li><a href="#what-learning-means" id="toc-what-learning-means" class="nav-link" data-scroll-target="#what-learning-means"><span class="header-section-number">14.2</span> What learning means</a></li>
+  <li><a href="#the-three-paradigms-of-learning" id="toc-the-three-paradigms-of-learning" class="nav-link" data-scroll-target="#the-three-paradigms-of-learning"><span class="header-section-number">14.3</span> The three paradigms of learning</a>
+  <ul class="collapse">
+  <li><a href="#supervised-learning" id="toc-supervised-learning" class="nav-link" data-scroll-target="#supervised-learning"><span class="header-section-number">14.3.1</span> Supervised learning</a></li>
+  <li><a href="#unsupervised-learning" id="toc-unsupervised-learning" class="nav-link" data-scroll-target="#unsupervised-learning"><span class="header-section-number">14.3.2</span> Unsupervised learning</a></li>
+  <li><a href="#reinforcement-learning" id="toc-reinforcement-learning" class="nav-link" data-scroll-target="#reinforcement-learning"><span class="header-section-number">14.3.3</span> Reinforcement learning</a></li>
+  </ul></li>
+  <li><a href="#learning-versus-programming-a-decision-framework" id="toc-learning-versus-programming-a-decision-framework" class="nav-link" data-scroll-target="#learning-versus-programming-a-decision-framework"><span class="header-section-number">14.4</span> Learning versus programming: a decision framework</a></li>
+  <li><a href="#generalization-training-validation-and-test" id="toc-generalization-training-validation-and-test" class="nav-link" data-scroll-target="#generalization-training-validation-and-test"><span class="header-section-number">14.5</span> Generalization: training, validation, and test</a></li>
+  <li><a href="#collecting-data-in-simulation" id="toc-collecting-data-in-simulation" class="nav-link" data-scroll-target="#collecting-data-in-simulation"><span class="header-section-number">14.6</span> Collecting data in simulation</a></li>
+  <li><a href="#the-sim-to-real-gap" id="toc-the-sim-to-real-gap" class="nav-link" data-scroll-target="#the-sim-to-real-gap"><span class="header-section-number">14.7</span> The sim-to-real gap</a></li>
+  <li><a href="#ethics-and-safety-of-learned-behaviour" id="toc-ethics-and-safety-of-learned-behaviour" class="nav-link" data-scroll-target="#ethics-and-safety-of-learned-behaviour"><span class="header-section-number">14.8</span> Ethics and safety of learned behaviour</a></li>
+  <li><a href="#hands-on-project-a-terrain-classifier-from-sensor-data" id="toc-hands-on-project-a-terrain-classifier-from-sensor-data" class="nav-link" data-scroll-target="#hands-on-project-a-terrain-classifier-from-sensor-data"><span class="header-section-number">14.9</span> Hands-on project: a terrain classifier from sensor data</a>
+  <ul class="collapse">
+  <li><a href="#collecting-and-labelling-data" id="toc-collecting-and-labelling-data" class="nav-link" data-scroll-target="#collecting-and-labelling-data"><span class="header-section-number">14.9.1</span> Collecting and labelling data</a></li>
+  <li><a href="#training-with-an-honest-split" id="toc-training-with-an-honest-split" class="nav-link" data-scroll-target="#training-with-an-honest-split"><span class="header-section-number">14.9.2</span> Training with an honest split</a></li>
+  <li><a href="#deploying-and-observing-failure" id="toc-deploying-and-observing-failure" class="nav-link" data-scroll-target="#deploying-and-observing-failure"><span class="header-section-number">14.9.3</span> Deploying and observing failure</a></li>
+  </ul></li>
+  <li><a href="#exercises" id="toc-exercises" class="nav-link" data-scroll-target="#exercises"><span class="header-section-number">14.10</span> Exercises</a></li>
+  <li><a href="#summary" id="toc-summary" class="nav-link" data-scroll-target="#summary"><span class="header-section-number">14.11</span> Summary</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/your-username/book/edit/main/chapters/14-machine-learning-foundations.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/your-username/book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../chapters/14-machine-learning-foundations.html">Part VI — Learning: Robots That Improve</a></li><li class="breadcrumb-item"><a href="../chapters/14-machine-learning-foundations.html"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Machine Learning Foundations for Robotics</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-ml-foundations" class="quarto-section-identifier"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Machine Learning Foundations for Robotics</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-tip callout-titled" title="Learning objectives">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Learning objectives
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>By the end of this chapter you will be able to:</p>
+<ul>
+<li>Distinguish supervised, unsupervised, and reinforcement learning, and give a robotics example of each.</li>
+<li>Decide, using an explicit framework, when a robot behaviour should be <em>learned</em> rather than <em>programmed</em>.</li>
+<li>Explain generalization through the training–validation–test split and diagnose overfitting.</li>
+<li>Describe how labelled data is collected cheaply and safely in simulation, and why simulated data is not the same as real data.</li>
+<li>Recognize the sim-to-real gap and the role of domain randomization in narrowing it.</li>
+<li>Reason about the ethical and safety obligations that accompany learned behaviour on a physical robot.</li>
+</ul>
+</div>
+</div>
+<section id="introduction" class="level2" data-number="14.1">
+<h2 data-number="14.1" class="anchored" data-anchor-id="introduction"><span class="header-section-number">14.1</span> Introduction</h2>
+<p>Every chapter so far has enlarged the <em>think</em> stage of the sense–think–act loop with methods that an engineer writes down explicitly: a coordinate transform (<a href="03-the-math-you-need.html" class="quarto-xref"><span>Chapter 3</span></a>), a filter that fuses noisy measurements (<a href="09-sensor-fusion-state-estimation.html" class="quarto-xref"><span>Chapter 9</span></a>), a planner that searches for a path (<a href="11-autonomous-navigation-nav2.html" class="quarto-xref"><span>Chapter 11</span></a>), a behaviour tree that sequences actions (<a href="13-behavior-trees-planning.html" class="quarto-xref"><span>Chapter 13</span></a>). In each case the designer possesses a model of the task and encodes it directly. Machine learning is a different way of populating the <em>think</em> stage. Rather than specifying <em>how</em> to solve a problem, the engineer specifies <em>what</em> a good solution looks like — through examples, through a measure of success, or through the structure of the data itself — and a learning algorithm searches for a function that fits.</p>
+<p>This shift is not a universal upgrade. Learning introduces its own costs: data must be gathered and curated, models generalize imperfectly to situations they were not trained on, and the resulting behaviour is harder to inspect and certify than a hand-written rule. A competent roboticist therefore treats learning as one tool among several and reaches for it deliberately. This chapter establishes the conceptual foundations needed to do so. It assumes no prior exposure to machine learning; it develops the core ideas — paradigms of learning, generalization, data, and the gap between simulation and reality — from first principles, and it treats the ethical weight of deploying learned behaviour on a machine that moves in the physical world. The two chapters that follow build directly on these foundations: reinforcement learning for control (<a href="15-reinforcement-learning-control.html" class="quarto-xref"><span>Chapter 15</span></a>) and language-based reasoning with foundation models (<a href="16-language-llm-vlm-agents.html" class="quarto-xref"><span>Chapter 16</span></a>).</p>
+<p>We have, in fact, already used a learned system. The object detector of <a href="08-deep-learning-object-detection.html" class="quarto-xref"><span>Chapter 8</span></a> was a neural network trained on millions of labelled images; we ran it without training it ourselves. This chapter explains what such training involves, why the detector sometimes fails on objects it was never shown, and how one would build a small learned component from scratch.</p>
+</section>
+<section id="what-learning-means" class="level2" data-number="14.2">
+<h2 data-number="14.2" class="anchored" data-anchor-id="what-learning-means"><span class="header-section-number">14.2</span> What learning means</h2>
+<p>Before distinguishing kinds of learning, it is worth stating precisely what all of them have in common.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>Machine learning</strong> is the construction of a function from data. Given a class of candidate functions and a numerical criterion that measures how well a function performs on data, a learning algorithm searches the class for a function that scores well — with the goal that the chosen function performs well on <em>new</em> data drawn from the same source, not merely on the data used to select it.</p>
+</div>
+</div>
+<p>Two elements of this definition organize everything that follows. The first is the <em>criterion</em>: what does “performs well” mean, and where does the signal that defines it come from? The answer to this question is what separates the three paradigms of learning. The second is the phrase <em>new data</em>: a model that merely memorizes its training examples is worthless on a robot, which will always encounter situations it has not seen before. The problem of performing well on unseen data — <em>generalization</em> — is the central technical concern of the field, and we treat it in its own section.</p>
+</section>
+<section id="the-three-paradigms-of-learning" class="level2" data-number="14.3">
+<h2 data-number="14.3" class="anchored" data-anchor-id="the-three-paradigms-of-learning"><span class="header-section-number">14.3</span> The three paradigms of learning</h2>
+<p>Machine learning is conventionally divided into three paradigms according to the kind of feedback the learning algorithm receives.</p>
+<section id="supervised-learning" class="level3" data-number="14.3.1">
+<h3 data-number="14.3.1" class="anchored" data-anchor-id="supervised-learning"><span class="header-section-number">14.3.1</span> Supervised learning</h3>
+<p>In <strong>supervised learning</strong>, the data consists of input–output pairs, and the goal is to learn the mapping from inputs to outputs. Each training example carries a <em>label</em> — the correct output — supplied by a human annotator, a more expensive sensor, or a known physical ground truth. Formally, given examples <span class="math inline">\((x_1, y_1), \dots, (x_n,
+y_n)\)</span>, the algorithm searches for a function <span class="math inline">\(f\)</span> such that <span class="math inline">\(f(x_i) \approx y_i\)</span>, in the hope that <span class="math inline">\(f(x) \approx y\)</span> for future inputs <span class="math inline">\(x\)</span> as well.</p>
+<p>When the label is a discrete category, the task is <strong>classification</strong>; when it is a continuous quantity, the task is <strong>regression</strong>. On a robot, classification appears whenever the system must decide <em>which</em> of several known things it is observing: labelling a patch of terrain as <em>grass</em>, <em>gravel</em>, or <em>asphalt</em> from its vibration signature; recognizing a gesture from a sequence of joint angles; the object detector of <a href="08-deep-learning-object-detection.html" class="quarto-xref"><span>Chapter 8</span></a> deciding whether a bounding box contains a person or a chair. Regression appears whenever the system must estimate a continuous value: predicting the distance to an obstacle from raw camera pixels, or the remaining battery time from a load profile. Supervised learning is the workhorse of robot perception because the required labels — object identities, distances, categories — are quantities we can often obtain, if at some expense.</p>
+</section>
+<section id="unsupervised-learning" class="level3" data-number="14.3.2">
+<h3 data-number="14.3.2" class="anchored" data-anchor-id="unsupervised-learning"><span class="header-section-number">14.3.2</span> Unsupervised learning</h3>
+<p>In <strong>unsupervised learning</strong>, the data carries no labels; the algorithm receives only the inputs <span class="math inline">\(x_1, \dots, x_n\)</span> and must discover structure within them. Two structures are commonly sought. <em>Clustering</em> groups similar inputs together, revealing categories that were not specified in advance — for instance, discovering that a robot’s accelerometer readings fall into a handful of recurring motion regimes without anyone having named them. <em>Dimensionality reduction</em> finds a compact representation of high-dimensional data that preserves its essential variation, which is useful for compressing sensor streams or for visualizing what a robot has experienced.</p>
+<p>Unsupervised learning is attractive on robots precisely because unlabelled data is abundant — a robot generates sensor readings continuously — whereas labels are scarce and costly. Its results, however, are harder to act on directly: a cluster is not a decision, and the structure the algorithm finds may not correspond to the distinction the engineer cares about.</p>
+</section>
+<section id="reinforcement-learning" class="level3" data-number="14.3.3">
+<h3 data-number="14.3.3" class="anchored" data-anchor-id="reinforcement-learning"><span class="header-section-number">14.3.3</span> Reinforcement learning</h3>
+<p>In <strong>reinforcement learning (RL)</strong>, there are no labelled examples of correct behaviour. Instead an <em>agent</em> interacts with an <em>environment</em> over time: it observes a state, takes an action, and receives a scalar <em>reward</em> signalling how good the outcome was. The agent’s goal is to learn a strategy that maximizes reward accumulated over the long run. Crucially, the feedback is <em>evaluative</em> rather than <em>instructive</em> — the reward tells the agent how well it did, not what it should have done — and it may arrive long after the actions responsible for it. This makes reinforcement learning the natural framework for <em>control</em> and <em>sequential decision-making</em>: learning to balance, to walk, to avoid obstacles, to navigate. It is also the most delicate of the three paradigms, and <a href="15-reinforcement-learning-control.html" class="quarto-xref"><span>Chapter 15</span></a> is devoted to it.</p>
+<p>The three paradigms are summarized in <a href="#tbl-paradigms" class="quarto-xref">Table&nbsp;<span>14.1</span></a>.</p>
+<div id="tbl-paradigms" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-paradigms-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;14.1: The three paradigms of machine learning.
+</figcaption>
+<div aria-describedby="tbl-paradigms-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Paradigm</th>
+<th>Data</th>
+<th>Feedback signal</th>
+<th>Typical robot use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Supervised</td>
+<td>Input–output pairs (labelled)</td>
+<td>The correct output for each input</td>
+<td>Perception: classifying terrain, recognizing gestures, detecting objects</td>
+</tr>
+<tr class="even">
+<td>Unsupervised</td>
+<td>Inputs only (unlabelled)</td>
+<td>None; structure is discovered</td>
+<td>Clustering behaviours, compressing sensor data, anomaly detection</td>
+</tr>
+<tr class="odd">
+<td>Reinforcement</td>
+<td>Experience from interaction</td>
+<td>A scalar reward, possibly delayed</td>
+<td>Control and decision-making: balancing, locomotion, navigation</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+</section>
+</section>
+<section id="learning-versus-programming-a-decision-framework" class="level2" data-number="14.4">
+<h2 data-number="14.4" class="anchored" data-anchor-id="learning-versus-programming-a-decision-framework"><span class="header-section-number">14.4</span> Learning versus programming: a decision framework</h2>
+<p>Because learning is one tool among several, the first engineering question is not <em>how</em> to learn but <em>whether</em> to. The following three considerations, weighed together, resolve most cases.</p>
+<p><strong>Data availability.</strong> Learning substitutes data for design effort. A supervised model is only as good as the labelled examples it is trained on, and gathering those examples — driving the robot over every terrain, annotating thousands of images — is often the dominant cost of the whole project. If a task is governed by known physics or geometry, a few lines of code may encode what would otherwise require thousands of labelled examples to learn. One does not learn to convert between coordinate frames; one uses the transform from <a href="03-the-math-you-need.html" class="quarto-xref"><span>Chapter 3</span></a>.</p>
+<p><strong>Task complexity.</strong> The case for learning strengthens as a task becomes harder to specify in closed form. Recognizing a pedestrian, distinguishing gravel from grass by feel, or coordinating a dozen leg joints into a stable gait are tasks for which no one can write down a correct rule, yet for which examples or a success criterion are attainable. The rule of thumb is: <em>if you can easily demonstrate the right behaviour but cannot easily state it, learning is a candidate; if you can state it, program it.</em></p>
+<p><strong>Safety and verifiability.</strong> A hand-written rule can be read, reviewed, and reasoned about; a learned model of millions of parameters largely cannot. When a failure could injure a person or destroy the robot, the reduced verifiability of a learned component is a serious liability, and the burden of proof for choosing it rises accordingly. Safety-critical functions are frequently kept as simple, auditable, programmed logic — an emergency stop should never be a neural network — even in systems that learn elsewhere.</p>
+<div class="callout callout-style-default callout-important callout-titled" title="Why this matters">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Important</span>Why this matters
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Learning is not a default; it is a considered choice with real costs in data, verifiability, and predictability. The mature pattern in robotics is <em>hybrid</em>: learned components handle the perceptual and behavioural richness that resists specification, while programmed logic handles what is known, simple, or safety-critical — and constrains what the learned components are permitted to do. Most systems in this book combine both.</p>
+</div>
+</div>
+</section>
+<section id="generalization-training-validation-and-test" class="level2" data-number="14.5">
+<h2 data-number="14.5" class="anchored" data-anchor-id="generalization-training-validation-and-test"><span class="header-section-number">14.5</span> Generalization: training, validation, and test</h2>
+<p>The purpose of a learned model is to perform well on data it has never seen. This seemingly obvious requirement has a precise and consequential structure.</p>
+<p>Suppose we train a classifier by adjusting its parameters to minimize its error on a set of labelled examples. Nothing prevents a sufficiently flexible model from driving that error to zero by <em>memorizing</em> the examples — storing each input and its label outright. Such a model achieves perfect performance on its training data and may be useless on anything else. This failure is called <strong>overfitting</strong>: the model has fit not only the underlying pattern but also the noise and idiosyncrasies of the particular examples it was trained on. Its opposite, <strong>underfitting</strong>, occurs when the model is too inflexible to capture the pattern at all.</p>
+<p>The gap between how a model performs on its training data and how it performs on new data is the <strong>generalization gap</strong>, and measuring it requires discipline about which data is used for what. Standard practice partitions the available data into three disjoint sets.</p>
+<ul>
+<li>The <strong>training set</strong> is used to fit the model’s parameters.</li>
+<li>The <strong>validation set</strong> is used to make choices <em>about</em> the model — how complex it should be, which of several designs to prefer — without touching the training data used to fit it.</li>
+<li>The <strong>test set</strong> is used exactly once, at the very end, to estimate how the chosen model will perform in deployment.</li>
+</ul>
+<p>The cardinal rule is that the test set must not influence any decision during development. The instant a design is adjusted because it improved the test score, that score ceases to be an honest estimate of future performance — information from the test set has leaked into the model, and the reported accuracy becomes optimistic. On a robot this optimism is dangerous: a classifier reported as 98% accurate but measured on data it effectively trained against may perform far worse in the field, where the consequences of error are physical.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>Generalization</strong> is a model’s performance on data drawn from the same distribution as its training data but not used to fit it. <strong>Overfitting</strong> is the condition in which a model performs substantially better on its training data than on held-out data, having captured noise specific to the training examples rather than the underlying regularity.</p>
+</div>
+</div>
+<p>Two further points recur throughout robotics. First, the assumption that test data is drawn from <em>the same distribution</em> as training data is exactly what breaks when a model trained in simulation is deployed on hardware — the subject of the sim-to-real section below. Second, the amount and diversity of training data usually matters more than the sophistication of the model. A modest classifier trained on data that covers the conditions the robot will actually meet outperforms an elaborate one trained on a narrow slice of them.</p>
+</section>
+<section id="collecting-data-in-simulation" class="level2" data-number="14.6">
+<h2 data-number="14.6" class="anchored" data-anchor-id="collecting-data-in-simulation"><span class="header-section-number">14.6</span> Collecting data in simulation</h2>
+<p>Supervised and reinforcement learning both require data, and for a physical robot data is expensive: collecting it consumes time, risks the hardware, and — for the labels that supervised learning needs — often requires laborious human annotation. Simulation addresses all three difficulties at once, which is why it has become central to machine learning in robotics.</p>
+<p>A physics simulator such as Gazebo (<a href="06-describing-simulating-robots.html" class="quarto-xref"><span>Chapter 6</span></a>) reproduces the robot, its sensors, and its environment in software. Running in simulation confers several decisive advantages for data collection.</p>
+<ul>
+<li><strong>Scale and speed.</strong> Many simulators run faster than real time and can be instantiated in parallel, so weeks of physical experience can be gathered in hours.</li>
+<li><strong>Safety.</strong> A collision in simulation costs nothing. Behaviours far too risky to attempt on real hardware — driving straight at obstacles to learn avoidance — can be explored freely.</li>
+<li><strong>Free and perfect labels.</strong> This is the subtlest advantage. The simulator <em>knows</em> the ground truth it is rendering: the exact category of every surface, the true distance to every object, the robot’s exact pose. Labels that would cost a human annotator hours per scene are emitted automatically and without error. A simulated camera can be paired with a pixel-perfect segmentation of the scene at no cost.</li>
+</ul>
+<p>These advantages are real, but simulated data carries a fundamental caveat that the next section develops: a simulator reproduces the aspects of reality its designers chose to model, and no more. Data collected in simulation is drawn from the <em>simulator’s</em> distribution, which differs — sometimes subtly, sometimes grossly — from the distribution the real robot will face. A model that generalizes perfectly across held-out simulated data may still fail on the physical robot, because the physical robot’s data was never in the training distribution at all.</p>
+</section>
+<section id="the-sim-to-real-gap" class="level2" data-number="14.7">
+<h2 data-number="14.7" class="anchored" data-anchor-id="the-sim-to-real-gap"><span class="header-section-number">14.7</span> The sim-to-real gap</h2>
+<p>The discrepancy between a simulator and the physical world is called the <strong>reality gap</strong> or <strong>sim-to-real gap</strong>, and it is the defining obstacle to training robots in simulation. Its sources are systematic.</p>
+<ul>
+<li><strong>Unmodelled physics.</strong> Real friction, compliance, backlash, wheel slip, and motor dynamics are approximated or omitted by the simulator. A policy that exploits the simulator’s idealized contact behaviour may collapse against real friction.</li>
+<li><strong>Sensor realism.</strong> Real sensors exhibit noise, distortion, latency, motion blur, and lighting effects that simulated sensors reproduce only crudely. A perception model trained on clean simulated images often fails on noisier real ones.</li>
+<li><strong>Distributional shift.</strong> The specific objects, textures, and lighting a real robot meets were never rendered in simulation. The model is asked to generalize beyond the distribution it was trained on — precisely the situation in which generalization guarantees do not hold.</li>
+</ul>
+<p>The mitigation strategies fall into two broad families. The first is to make the simulation more faithful — better physics, sensor noise models, photorealistic rendering — which narrows the gap but can never close it and grows costly quickly. The second, and more powerful, is counterintuitive: instead of matching one reality, <em>vary the simulation so widely that reality becomes just one more case the model has already seen</em>.</p>
+<div class="callout callout-style-default callout-note callout-titled" title="Definition">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Definition
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>Domain randomization</strong> is the deliberate randomization of a simulator’s parameters — textures, colours, lighting, friction, masses, sensor noise, latencies — across training episodes, so that the learned model must perform well over a broad distribution of conditions. If the range of variation is wide enough to encompass the real world, the physical robot appears to the model as merely another sample from its training distribution, and the model transfers without ever having seen real data.</p>
+</div>
+</div>
+<p>Domain randomization reframes the sim-to-real problem as a generalization problem: a model that generalizes across a sufficiently diverse simulated distribution generalizes to reality. This idea is central to modern reinforcement learning for robotics, and we return to it in <a href="15-reinforcement-learning-control.html" class="quarto-xref"><span>Chapter 15</span></a>, where the need for enormous quantities of randomized experience motivates massively parallel simulation on the GPU.</p>
+</section>
+<section id="ethics-and-safety-of-learned-behaviour" class="level2" data-number="14.8">
+<h2 data-number="14.8" class="anchored" data-anchor-id="ethics-and-safety-of-learned-behaviour"><span class="header-section-number">14.8</span> Ethics and safety of learned behaviour</h2>
+<p>Placing a learned component in control of a machine that moves in the physical world carries obligations that a purely software model does not. These are not peripheral concerns to be addressed after the engineering; they shape the engineering itself, and an honest introduction to machine learning must state them plainly.</p>
+<p><strong>Data reflects its source, and models inherit its biases.</strong> A model learns the distribution it is trained on, including that distribution’s gaps and skews. A pedestrian detector trained predominantly on adults may detect children less reliably; a terrain classifier trained in summer may misjudge the same ground under snow. These failures are not random but systematic, and they fall hardest on the cases the training data underrepresented. Auditing what a dataset does and does not cover is a safety activity, not a formality.</p>
+<p><strong>Learned behaviour degrades unpredictably outside its training distribution.</strong> A programmed rule fails in ways an engineer can often anticipate by reading it. A learned model, confronted with an input unlike anything it was trained on, may produce a confident and entirely wrong output with no warning. Because a robot in the world will inevitably encounter such inputs, learned components should be bounded by mechanisms that do not themselves depend on the model: geometric safety envelopes, independent collision monitors, and hard limits that constrain what any command — learned or not — is permitted to do.</p>
+<p><strong>Responsibility does not transfer to the model.</strong> When a robot causes harm, the model did not “decide” anything in a sense that absorbs accountability; the engineers who chose to deploy it, on what data, under what safeguards, remain responsible. Verifiability, logging, and the ability to explain and reproduce a failure are therefore engineering requirements, and they are among the strongest arguments for keeping safety-critical logic simple and auditable even when learning is used elsewhere.</p>
+<div class="callout callout-style-default callout-important callout-titled" title="Why this matters">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Important</span>Why this matters
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>The verifiability that a learned model sacrifices is exactly the property that safety engineering depends on. This is why the responsible pattern is to circumscribe learned components with simple, inspectable guarantees rather than to trust the model’s competence — a principle that governs every learned system in the remainder of this book, including the reinforcement-learning controllers of <a href="15-reinforcement-learning-control.html" class="quarto-xref"><span>Chapter 15</span></a> and the language-driven agents of <a href="16-language-llm-vlm-agents.html" class="quarto-xref"><span>Chapter 16</span></a>.</p>
+</div>
+</div>
+</section>
+<section id="hands-on-project-a-terrain-classifier-from-sensor-data" class="level2" data-number="14.9">
+<h2 data-number="14.9" class="anchored" data-anchor-id="hands-on-project-a-terrain-classifier-from-sensor-data"><span class="header-section-number">14.9</span> Hands-on project: a terrain classifier from sensor data</h2>
+<p>This project builds a complete supervised-learning component from scratch and subjects it to an honest evaluation. The robot must classify the terrain it is driving over — for concreteness, <em>smooth</em>, <em>rough</em>, or <em>slippery</em> — from the vibration signature of its inertial measurement unit (IMU). This is a task that resists programming (no simple rule separates the classes) but is straightforward to demonstrate (drive over each surface and record the labels), which places it squarely in the “learn” region of the framework above. The full implementation, including a ROS 2 node that consumes live IMU data, is provided in <code>code/ch14-ml/</code>.</p>
+<section id="collecting-and-labelling-data" class="level3" data-number="14.9.1">
+<h3 data-number="14.9.1" class="anchored" data-anchor-id="collecting-and-labelling-data"><span class="header-section-number">14.9.1</span> Collecting and labelling data</h3>
+<p>We drive the simulated differential-drive robot across patches of each terrain type in Gazebo, recording short windows of IMU acceleration. Because we control the simulation, the label — the terrain type — is known exactly, illustrating the “free and perfect labels” advantage discussed above. Each training example is a fixed window of readings, summarized by a handful of <em>features</em>: the mean and standard deviation of the vertical acceleration, and the dominant vibration frequency. Reducing a raw sensor stream to a small, informative feature vector is a modelling decision that often matters more than the choice of classifier.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> extract_features(accel_window: np.ndarray, dt: <span class="bu">float</span>) <span class="op">-&gt;</span> np.ndarray:</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="co">"""Summarize a window of vertical-acceleration samples into features.</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="co">    accel_window: 1-D array of vertical acceleration (m/s^2).</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="co">    dt: sampling interval in seconds.</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="co">    """</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    mean <span class="op">=</span> accel_window.mean()</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    std <span class="op">=</span> accel_window.std()</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Dominant frequency via the magnitude spectrum of the FFT.</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    spectrum <span class="op">=</span> np.<span class="bu">abs</span>(np.fft.rfft(accel_window <span class="op">-</span> mean))</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    freqs <span class="op">=</span> np.fft.rfftfreq(<span class="bu">len</span>(accel_window), d<span class="op">=</span>dt)</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    dominant_freq <span class="op">=</span> freqs[np.argmax(spectrum)]</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.array([mean, std, dominant_freq])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="training-with-an-honest-split" class="level3" data-number="14.9.2">
+<h3 data-number="14.9.2" class="anchored" data-anchor-id="training-with-an-honest-split"><span class="header-section-number">14.9.2</span> Training with an honest split</h3>
+<p>We collect a labelled dataset, split it into training and test sets <em>before</em> fitting anything, train a small classifier, and report accuracy on the held-out test set only. We use scikit-learn for the classifier; a random forest is a sound default for tabular feature data and is far less prone to overfitting small datasets than a large neural network would be. <a href="#fig-ml-pipeline" class="quarto-xref">Figure&nbsp;<span>14.1</span></a> shows this workflow.</p>
+<div class="cell" data-layout-align="default">
+<div class="cell-output-display">
+<div id="fig-ml-pipeline" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-ml-pipeline-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div>
+<pre class="mermaid mermaid-js" data-label="fig-ml-pipeline">%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '18px'}, 'flowchart': {'curve': 'linear', 'nodeSpacing': 55, 'rankSpacing': 70, 'diagramPadding': 24, 'padding': 14, 'useMaxWidth': true}}}%%
+flowchart LR
+  D["Labelled data"]:::sense --&gt; SP["Split train and test"]:::decide
+  SP --&gt; TR["Train model"]:::think
+  TR --&gt; EV["Evaluate on test set"]:::decide
+  EV --&gt; DP["Deploy"]:::act
+  classDef sense fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20;
+  classDef think fill:#E3F2FD,stroke:#1565C0,color:#0D47A1;
+  classDef decide fill:#FFF8E1,stroke:#F9A825,color:#E65100;
+  classDef act fill:#FFE0B2,stroke:#EF6C00,color:#E65100;
+</pre>
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-ml-pipeline-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;14.1: A supervised learning workflow, from labelled data through evaluation to deployment.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.ensemble <span class="im">import</span> RandomForestClassifier</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.model_selection <span class="im">import</span> train_test_split</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.metrics <span class="im">import</span> accuracy_score, confusion_matrix</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="co"># X: array of feature vectors, one per window. y: integer terrain labels.</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>X_train, X_test, y_train, y_test <span class="op">=</span> train_test_split(</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    X, y, test_size<span class="op">=</span><span class="fl">0.25</span>, random_state<span class="op">=</span><span class="dv">0</span>, stratify<span class="op">=</span>y</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>clf <span class="op">=</span> RandomForestClassifier(n_estimators<span class="op">=</span><span class="dv">100</span>, random_state<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>clf.fit(X_train, y_train)</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="co"># The test set is touched exactly once, here, and never used to tune the model.</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>y_pred <span class="op">=</span> clf.predict(X_test)</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Test accuracy:"</span>, accuracy_score(y_test, y_pred))</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Confusion matrix:</span><span class="ch">\n</span><span class="st">"</span>, confusion_matrix(y_test, y_pred))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The <strong>confusion matrix</strong> — a table of predicted versus true labels — is more informative than a single accuracy number, because it reveals <em>which</em> terrains are confused for which. A classifier that mistakes <em>slippery</em> for <em>smooth</em> is more dangerous than one that mistakes <em>rough</em> for <em>slippery</em>, and only the confusion matrix exposes the difference.</p>
+</section>
+<section id="deploying-and-observing-failure" class="level3" data-number="14.9.3">
+<h3 data-number="14.9.3" class="anchored" data-anchor-id="deploying-and-observing-failure"><span class="header-section-number">14.9.3</span> Deploying and observing failure</h3>
+<p>Finally we wrap the trained classifier in a ROS 2 node that subscribes to the IMU topic, extracts features from a sliding window, and publishes the predicted terrain. The instructive exercise is to run it on terrain the model was <em>not</em> trained on — a new surface, or the same surface at a different speed — and watch the confident, incorrect predictions that result. This is the sim-to-real gap and distributional shift, observed first-hand: a model is trustworthy only within the distribution it was trained on.</p>
+</section>
+</section>
+<section id="exercises" class="level2" data-number="14.10">
+<h2 data-number="14.10" class="anchored" data-anchor-id="exercises"><span class="header-section-number">14.10</span> Exercises</h2>
+<ol type="1">
+<li>⭐ For each of the following, decide whether the behaviour should be learned or programmed, and justify your answer using the data/complexity/safety framework: (a) converting wheel-encoder ticks to distance travelled; (b) recognizing a hand-drawn arrow as a turn command; (c) an emergency stop when a bumper is pressed; (d) estimating soil moisture from a camera image.</li>
+<li>⭐ Given a labelled dataset of 1,000 examples, describe exactly how you would divide it into training, validation, and test sets, and state one decision that each set is — and is not — permitted to influence.</li>
+<li>⭐⭐ For a learned skill of your choice (for example, the terrain classifier above, or a learned obstacle detector), enumerate three specific ways the sim-to-real gap could cause it to fail on real hardware, and propose a concrete mitigation for each.</li>
+<li>⭐⭐ A colleague reports that their classifier achieves 99% accuracy. What questions must you ask before trusting that number for deployment? Explain how each question relates to overfitting, data coverage, or evaluation methodology.</li>
+<li>⭐⭐⭐ Extend the hands-on classifier: add a fourth terrain class, apply domain randomization to the simulated collection (varying robot speed, mass, and IMU noise), and measure the effect on test accuracy for surfaces held out of training entirely. Report your methodology and results honestly, including any regressions.</li>
+</ol>
+</section>
+<section id="summary" class="level2" data-number="14.11">
+<h2 data-number="14.11" class="anchored" data-anchor-id="summary"><span class="header-section-number">14.11</span> Summary</h2>
+<p>Machine learning populates the <em>think</em> stage of the sense–think–act loop by fitting a function to data rather than by encoding a designer’s model directly. It comes in three paradigms distinguished by their feedback: supervised learning maps labelled inputs to outputs and drives most robot perception; unsupervised learning discovers structure in unlabelled data; and reinforcement learning acquires behaviour from evaluative reward, the subject of <a href="15-reinforcement-learning-control.html" class="quarto-xref"><span>Chapter 15</span></a>. Choosing to learn rather than program is a deliberate judgment weighing data availability, task complexity, and the loss of verifiability that matters most where safety is at stake. The central technical concern is generalization — performance on unseen data — which demands a disciplined training–validation–test split and vigilance against overfitting. Simulation supplies abundant, safe, perfectly labelled data, but that data is drawn from the simulator’s distribution rather than the world’s; the resulting sim-to-real gap is narrowed by faithful modelling and, more powerfully, by domain randomization. Because learned behaviour reflects the biases of its data and degrades unpredictably outside its training distribution, deploying it on a physical robot carries ethical and safety obligations that are best met by bounding learned components with simple, auditable guarantees.</p>
+<p><strong>Key terms:</strong> machine learning, supervised learning, unsupervised learning, reinforcement learning, classification, regression, clustering, label, generalization, overfitting, underfitting, training/validation/test split, confusion matrix, simulation data, sim-to-real gap, domain randomization, distributional shift.</p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../chapters/13-behavior-trees-planning.html" class="pagination-link" aria-label="Behaviour Trees and Task Planning">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Behaviour Trees and Task Planning</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../chapters/15-reinforcement-learning-control.html" class="pagination-link" aria-label="Reinforcement Learning for Robot Control">
+        <span class="nav-page-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">Reinforcement Learning for Robot Control</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/your-username/book/edit/main/chapters/14-machine-learning-foundations.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/your-username/book/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>
