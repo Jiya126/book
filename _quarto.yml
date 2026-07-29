@@ -8,6 +8,9 @@ book:
   author:
     - name: "Jiya Nagpal"
       url: "https://www.linkedin.com/in/jiya-nagpal-0b0020205/"
+      affiliations:
+        - name: "Orangewood Labs"
+          url: "https://www.orangewood.co/"
   date: today
   search: true
   downloads: [pdf, epub]
