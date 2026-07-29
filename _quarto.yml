@@ -1,0 +1,83 @@
+project:
+  type: book
+  output-dir: _output
+
+book:
+  title: "Building Intelligent Robots"
+  subtitle: "A Hands-On Guide to Robotics, ROS 2, and AI"
+  author:
+    - name: "Jiya Nagpal"
+      url: "https://www.linkedin.com/in/jiya-nagpal-0b0020205/"
+  date: today
+  search: true
+  downloads: [pdf, epub]
+  repo-url: https://github.com/your-username/book
+  repo-actions: [edit, issue]
+  sidebar:
+    style: docked
+    collapse-level: 1
+  chapters:
+    - index.qmd
+    - part: "Part I — Foundations"
+      chapters:
+        - chapters/01-what-is-a-robot.qmd
+        - chapters/02-anatomy-of-a-robot.qmd
+        - chapters/03-the-math-you-need.qmd
+    - part: "Part II — ROS 2: The Robot's Nervous System"
+      chapters:
+        - chapters/04-getting-started-ros2.qmd
+        - chapters/05-nodes-topics-services-actions.qmd
+        - chapters/06-describing-simulating-robots.qmd
+    - part: "Part III — Perception: Giving Robots Senses"
+      chapters:
+        - chapters/07-computer-vision.qmd
+        - chapters/08-deep-learning-object-detection.qmd
+        - chapters/09-sensor-fusion-state-estimation.qmd
+    - part: "Part IV — Navigation: Moving with Purpose"
+      chapters:
+        - chapters/10-localization-mapping-slam.qmd
+        - chapters/11-autonomous-navigation-nav2.qmd
+    - part: "Part V — Decision-Making: The Robot's Brain"
+      chapters:
+        - chapters/12-reflexes-state-machines.qmd
+        - chapters/13-behavior-trees-planning.qmd
+    - part: "Part VI — Learning: Robots That Improve"
+      chapters:
+        - chapters/14-machine-learning-foundations.qmd
+        - chapters/15-reinforcement-learning-control.qmd
+    - part: "Part VII — The Frontier: Modern AI-Powered Robots"
+      chapters:
+        - chapters/16-language-llm-vlm-agents.qmd
+        - chapters/17-capstone-intelligent-robot.qmd
+    - part: "Appendices"
+      chapters:
+        - appendices/a-setup-troubleshooting.qmd
+        - appendices/b-python-linux-refresher.qmd
+        - appendices/c-math-reference.qmd
+        - appendices/d-sim-to-real-hardware.qmd
+        - appendices/e-where-to-go-next.qmd
+    - references.qmd
+
+bibliography: references.bib
+
+format:
+  html:
+    theme: cosmo
+    css: styles.css
+    code-copy: true
+    code-overflow: wrap
+    toc: true
+    toc-depth: 3
+  pdf:
+    documentclass: scrbook
+    papersize: a4
+    toc: true
+    toc-depth: 2
+    number-sections: true
+    colorlinks: true
+    keep-tex: false
+  epub:
+    toc: true
+    number-sections: false
+
+lang: en

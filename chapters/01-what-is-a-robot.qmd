@@ -1,0 +1,248 @@
+# What Is a Robot, Really? {#sec-what-is-a-robot}
+
+::: {.callout-tip title="Learning objectives"}
+By the end of this chapter you will be able to:
+
+- Define a robot precisely and distinguish it from general automation.
+- Explain the sense–think–act paradigm and its role as the organizing model of robotics.
+- Classify robots by morphology and application domain.
+- Situate a system on an established autonomy taxonomy and identify where computational intelligence is required.
+:::
+
+## Introduction
+
+Robotics sits at the intersection of mechanical engineering, electrical engineering,
+computer science, and, increasingly, artificial intelligence. A robot is not defined
+by any single one of these disciplines but by how they combine to produce a machine
+that operates purposefully in the physical world. Before studying how to build such
+machines, we must first establish what a robot is, how one is organized conceptually,
+and what separates a genuinely robotic system from ordinary automated machinery. This
+chapter develops those foundations; the remainder of the book is, in effect, an
+extended treatment of the single component in which robotic intelligence resides.
+
+## Defining a robot
+
+The word *robot* entered technical vocabulary from Karel Čapek's 1920 play
+*R.U.R.*, derived from the Czech *robota*, meaning forced labour. The modern
+engineering meaning is narrower and more precise. A widely accepted formulation,
+consistent with the definitions used by the International Organization for
+Standardization (ISO 8373), is the following.
+
+::: {.callout-note title="Definition"}
+A **robot** is a physically embodied, sensor-equipped machine capable of perceiving
+aspects of its environment, computing a course of action from those perceptions, and
+executing that action through actuators — with a degree of autonomy that allows it to
+operate under conditions not fully specified in advance.
+:::
+
+Three elements of this definition deserve emphasis, because each excludes a class of
+machines commonly mistaken for robots.
+
+First, a robot is **physically embodied**. It has a body that acts on the world. A
+chess-playing program is highly intelligent but is not a robot; a chess-playing arm
+that physically moves the pieces is.
+
+Second, a robot **couples perception to action through computation**. A purely
+mechanical device that reacts to its environment — a thermostat, a mechanical
+governor — is not a robot, because no general computation mediates the coupling.
+
+Third, and most importantly, a robot possesses **some autonomy**: it can respond
+appropriately to circumstances that were not explicitly anticipated by its designer.
+This is the property that distinguishes robotics from automation, and it is worth
+examining in detail.
+
+## Automation versus autonomy
+
+Consider an industrial welding cell that spot-welds an automobile chassis. It
+executes a precisely choreographed sequence with extraordinary speed and repeatability.
+Yet if the chassis is positioned a few millimetres off its expected location, the
+welds land in the wrong place. The machine has no representation of where the chassis
+actually is; it assumes the world conforms to its program. This is **automation**:
+the reliable repetition of a predetermined sequence in a structured, predictable
+environment.
+
+Now suppose the same cell is equipped with a vision system that locates the chassis,
+computes the true weld positions, and adjusts the arm's trajectory accordingly. The
+machine now accommodates variation that was not scripted in advance. This is
+**autonomy**: the capacity to select appropriate actions in response to a partially
+unknown or changing environment.
+
+The distinction is not binary but a matter of degree, and it maps directly onto the
+distinction between a *structured* and an *unstructured* environment. Automation
+excels in structured environments, where the state of the world is known and constrained
+— the interior of a machine, a fixtured assembly line. Autonomy becomes necessary in
+unstructured environments — a warehouse floor with people and obstacles, a public
+road, a disaster site — where the robot must continually determine the state of the
+world before it can act. Most of the engineering difficulty in robotics, and nearly
+all of the role of artificial intelligence, arises from operating in unstructured
+environments.
+
+## The sense–think–act paradigm
+
+The dominant conceptual model in robotics decomposes a robot's operation into three
+recurring functions, executed continuously in a loop.
+
+1. **Sense.** The robot acquires data about its environment and its own internal state
+   through sensors — cameras, range finders, encoders, inertial measurement units, and
+   others. Raw sensor data is typically noisy, incomplete, and expressed in units far
+   removed from the quantities the robot ultimately cares about.
+
+2. **Think.** The robot transforms sensory data into a decision. This encompasses
+   *perception* (interpreting sensor data to estimate the state of the world),
+   *planning* (determining a course of action to achieve a goal), and *control*
+   (computing the commands that realize that action). This stage is where knowledge,
+   models, and — as the field advances — learning and reasoning reside.
+
+3. **Act.** The robot effects change in the physical world through actuators, most
+   commonly motors that drive wheels, joints, or grippers.
+
+Because the environment changes — both on its own and as a consequence of the robot's
+own actions — these three functions are not executed once but repeatedly, forming a
+closed loop often called the *perception–action cycle*. The
+rate at which this loop runs, and the quality of the estimate and decision produced on
+each iteration, largely determine how competent a robot appears. @fig-sta-loop
+illustrates this cycle.
+
+```{mermaid}
+%%| label: fig-sta-loop
+%%| fig-cap: "The sense–think–act loop: a robot continuously senses its environment, decides what to do, and acts upon it."
+%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '16px'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 45, 'rankSpacing': 55, 'diagramPadding': 8, 'padding': 12, 'useMaxWidth': true}}}%%
+flowchart LR
+  S["Sense<br/><small>perceive the world</small>"]:::sense --> T["Think<br/><small>decide what to do</small>"]:::think
+  T --> A["Act<br/><small>change the world</small>"]:::act
+  A -->|"the world changes"| E["Environment"]:::ext
+  E -->|"new observations"| S
+  classDef sense fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20,stroke-width:2px;
+  classDef think fill:#E3F2FD,stroke:#1565C0,color:#0D47A1,stroke-width:2px;
+  classDef act fill:#FFE0B2,stroke:#EF6C00,color:#E65100,stroke-width:2px;
+  classDef ext fill:#ECEFF1,stroke:#546E7A,color:#263238,stroke-width:2px;
+```
+
+::: {.callout-important title="The loop as an analytical tool"}
+The sense–think–act decomposition is not merely descriptive; it is a diagnostic
+framework used throughout this book. When a robot fails, the loop localizes the fault:
+erroneous state estimates indicate a sensing or perception problem; sound estimates
+followed by poor choices indicate a planning or decision problem; correct decisions
+executed badly indicate a control or actuation problem. Every project in later
+chapters is debugged through this lens.
+:::
+
+Historically, this model was applied *serially* — sense fully, then think, then act —
+in what is known as the **sense–plan–act (SPA)** architecture of early robotics. SPA
+proved brittle and slow in dynamic environments, which motivated **reactive
+architectures** that tightly couple sensing to action with minimal deliberation, and
+subsequently **hybrid architectures** that combine fast reactive layers with slower
+deliberative ones. We return to these architectural questions in @sec-fsm and
+@sec-bt; for now, the essential point is that sensing, thinking, and acting are the
+three functions every robot must perform, however they are organized.
+
+## A taxonomy of robots
+
+Robots are classified along several independent axes. Two are particularly useful for
+orienting a newcomer.
+
+**By morphology and mobility:**
+
+- *Manipulators* (robot arms) are fixed in place and act on objects within their
+  reach; they dominate industrial automation.
+- *Mobile robots* move through an environment. These subdivide into *wheeled* and
+  *legged* ground robots, *aerial* robots (drones), and *underwater* robots.
+- *Humanoids* and other *legged* robots combine mobility and manipulation in forms
+  suited to human environments.
+
+**By application domain:** industrial, service, medical, field (agriculture, mining,
+space), and research robots each impose distinct requirements on reliability,
+safety, and autonomy.
+
+These categories are not mutually exclusive, and modern systems increasingly combine
+them — a mobile manipulator, for instance, mounts an arm on a mobile base. Throughout
+this book we work primarily with a simulated **wheeled mobile robot**, because it
+exercises the full sense–think–act loop while remaining simple enough to study on a
+laptop.
+
+## Degrees of autonomy
+
+Because autonomy is a matter of degree, it is useful to have an explicit scale.
+Several standardized taxonomies exist; the levels-of-automation framework used in
+autonomous driving (SAE J3016) is the most widely known and generalizes well to
+robots at large. Abstracted from the driving context, its levels are as follows.
+
+| Level | Description | Role of the human |
+| :---: | --- | --- |
+| 0 | No autonomy; the human performs all functions | Full operator |
+| 1 | The robot assists with a single function | Operator, continuously |
+| 2 | The robot performs several functions together | Supervisor, monitoring constantly |
+| 3 | The robot operates autonomously within defined conditions | Fallback, when the robot requests |
+| 4 | The robot operates autonomously within a defined domain | None, within that domain |
+| 5 | The robot operates autonomously in any condition | None |
+
+Two observations follow. First, progress up this scale corresponds to transferring
+functions from the human operator to the robot's *think* stage — which is precisely
+why higher autonomy demands more sophisticated perception, planning, and learning.
+Second, the difficulty of each successive level grows sharply: the transition from
+conditional to full autonomy (levels 3 to 5) remains an open research problem across
+essentially all robot domains, because it requires competent behaviour in the long
+tail of rare, unanticipated situations.
+
+## Where artificial intelligence enters
+
+Of the three stages, sensing and acting are predominantly problems of *engineering* —
+the design of better sensors and more capable actuators — and improve steadily with
+hardware. The *think* stage is qualitatively different. Interpreting an image,
+estimating a robot's position from noisy measurements, planning a path through a
+cluttered space, deciding among competing goals, and improving behaviour from
+experience are all problems of *computation and inference*. They are where a robot
+ceases to follow a fixed script and begins to cope with a world it was not explicitly
+programmed for, and they are the natural home of artificial intelligence in robotics.
+
+This is the organizing thesis of the book. After establishing the necessary hardware
+literacy (@sec-anatomy), mathematics (@sec-math), and software framework (Part II), we
+devote the remainder to progressively enriching the *think* stage: perception
+(Part III), navigation (Part IV), decision-making (Part V), learning (Part VI), and
+reasoning with modern foundation models (Part VII). Each part corresponds to a
+capability that moves a robot further up the autonomy scale.
+
+## Hands-on project: system analysis of an existing robot
+
+The objective of this project is to develop the analytical habit — decomposing a real
+system into the sense–think–act framework — that underpins every later chapter. No
+programming is required.
+
+Select a contemporary robot for which technical information is publicly available
+(for example, a domestic vacuum robot, a warehouse mobile robot, a quadruped such as
+Boston Dynamics Spot, or a self-driving vehicle). Produce a two-page technical
+analysis addressing the following:
+
+1. **Sensing.** Enumerate the robot's sensors and state what physical quantity each
+   measures and with what limitations (range, noise, field of view).
+2. **Thinking.** Identify the principal decisions the robot must make. Classify each as
+   comparatively easy or hard, and justify the classification.
+3. **Acting.** Describe the robot's actuators and its resulting physical capabilities.
+4. **Autonomy.** Place the robot on the autonomy scale above and defend your placement
+   with specific reference to the conditions under which it operates without human
+   intervention.
+
+## Exercises
+
+1. ⭐ Select ten machines from everyday life and classify each on the autonomy scale, giving a one-sentence justification for each placement.
+2. ⭐⭐ For three of the machines above, decompose their operation into the sense–think–act stages and identify, with reasoning, which stage is the principal source of engineering difficulty.
+3. ⭐⭐ Explain why the sense–plan–act architecture performs poorly in dynamic environments, and describe the class of architectures introduced to address its shortcomings.
+4. ⭐⭐⭐ Choose one system currently at autonomy level 2 or 3 and specify, in terms of additional sensing and computation, what its advance to the next level would require. Identify the single hardest sub-problem in that advance.
+
+## Summary
+
+A robot is a physically embodied machine that senses its environment, computes a
+course of action, and acts upon the world with a degree of autonomy — the capacity to
+behave appropriately in conditions not fully specified in advance. This autonomy is
+what distinguishes robotics from automation, which repeats a fixed sequence in a
+structured environment. The sense–think–act paradigm provides both a conceptual model
+of a robot's operation and a diagnostic tool for analysing its failures. Robots are
+classified by morphology and application, and their sophistication is captured by
+standardized autonomy scales along which progress corresponds to transferring
+functions into the robot's *think* stage. That stage — perception, planning,
+decision-making, learning, and reasoning — is where artificial intelligence resides
+and is the subject of the remainder of this book.
+
+**Key terms:** robot, embodiment, automation, autonomy, structured and unstructured
+environments, sense–think–act paradigm, perception–action cycle, sense–plan–act
+architecture, autonomy taxonomy.

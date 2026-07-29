@@ -1,0 +1,392 @@
+# Anatomy of a Robot: Sensors, Actuators, and Compute {#sec-anatomy}
+
+::: {.callout-tip title="Learning objectives"}
+By the end of this chapter you will be able to:
+
+- Identify the principal hardware building blocks of a robot and explain the role each plays in the sense–think–act loop.
+- Describe what each common sensor measures, in what units, and with what characteristic limitations.
+- Compare actuator types and reason quantitatively about the torque, speed, and precision trade-offs among them.
+- Select an appropriate compute platform under real-time and power constraints, and justify the choice.
+- Explain how a raw physical signal becomes usable information through sampling, quantization, and noise characterization.
+:::
+
+## Introduction
+
+The previous chapter (@sec-what-is-a-robot) established that every robot performs three
+functions — it senses, it thinks, and it acts. This chapter examines the physical
+substrate that makes each function possible. Sensing is the province of *sensors*,
+which convert physical quantities into electrical signals; acting is the province of
+*actuators*, which convert electrical energy into motion or force; and thinking runs
+on *compute*, the processors that transform sensor data into actuator commands. A
+fourth element, *power*, is easy to overlook on a laboratory bench yet frequently
+decides whether a design succeeds in the field.
+
+Understanding this hardware is not optional background for a book concerned chiefly
+with the *think* stage. The characteristics of the hardware propagate directly into
+the algorithms built on top of it. A localization filter is designed around the noise
+statistics of the specific sensors feeding it (@sec-fusion); a control loop is tuned
+to the response time and precision of specific motors; a perception pipeline is
+constrained by the throughput of the processor it runs on. An engineer who treats
+hardware as an interchangeable black box will misdiagnose failures that originate in
+the physics of the components. This chapter therefore develops enough hardware
+literacy to reason about those interactions, using the book's running example — a
+simulated wheeled differential-drive mobile robot — as the concrete target.
+
+Because the book is simulation-first, none of these components need be purchased. A
+simulator such as Gazebo models sensors, actuators, and their imperfections in
+software. That makes it all the more important to understand what is being modelled:
+a simulated LiDAR is only useful insofar as the student knows what a real LiDAR
+measures and where it fails.
+
+## Sensors: how a robot perceives
+
+A **sensor** is a device that converts a physical quantity — light, distance, angular
+rate, magnetic field — into an electrical signal that a processor can read. Sensors
+are conventionally divided into two families according to what they observe.
+
+::: {.callout-note title="Definition"}
+A **proprioceptive** sensor measures the robot's own internal state, such as joint
+angle, wheel rotation, or body acceleration. An **exteroceptive** sensor measures
+properties of the external environment, such as the distance to an obstacle or the
+appearance of a scene.
+:::
+
+The distinction matters because the two families fail in different ways and are
+combined for different purposes. Proprioceptive sensors are typically low-noise and
+high-rate but suffer from *drift*: small errors accumulate over time because they
+measure change rather than absolute state. Exteroceptive sensors provide absolute
+information about the world but are noisier, slower, and more easily confused by
+environmental conditions. Robust state estimation fuses the two, using
+exteroceptive measurements to correct the drift of proprioceptive ones — the central
+idea developed in @sec-fusion and @sec-slam.
+
+### Proprioceptive sensors
+
+**Wheel encoders** measure how far a wheel has rotated. A rotary encoder attached to a
+motor shaft emits a fixed number of electrical pulses per revolution; counting pulses
+yields angular displacement, and differentiating over time yields angular velocity.
+For a wheel of known radius, angular displacement converts directly to linear distance
+travelled. Encoders are inexpensive, high-rate, and precise, which is why they are the
+primary source of *odometry* — the estimate of a robot's motion obtained by
+integrating its own wheel movements. Their limitation is fundamental: they measure
+wheel rotation, not ground motion. When a wheel slips, skids, or turns on a surface of
+uncertain radius, the encoder reports motion that did not occur. Because odometry
+integrates these measurements, the errors accumulate without bound; a robot relying on
+encoders alone becomes progressively less certain of its position the farther it
+travels.
+
+**Inertial measurement units (IMUs)** combine an accelerometer, which measures linear
+acceleration along three axes, and a gyroscope, which measures angular velocity about
+three axes; many also include a magnetometer sensing the Earth's magnetic field for
+absolute heading. An IMU reports the robot's motion in its own body frame at high rate,
+independent of wheel contact, which makes it invaluable for sensing rotation and
+sudden movement. Its weakness mirrors that of the encoder. Recovering position
+requires integrating acceleration twice and orientation once; any constant bias in the
+raw signal grows linearly or quadratically with time, so an uncorrected IMU drifts
+even faster than wheel odometry. IMUs are thus almost never used alone but are fused
+with slower absolute references.
+
+### Exteroceptive sensors
+
+**LiDAR** (light detection and ranging) measures distance by emitting laser pulses and
+timing their reflections. A two-dimensional scanning LiDAR sweeps a beam through a
+plane and returns an array of range measurements at known angles — effectively a
+cross-sectional outline of the surroundings — while three-dimensional units sample a
+volume. LiDAR is accurate, has a long range, and works in darkness, which makes it a
+workhorse of mapping and navigation (@sec-slam, @sec-nav2). Its limitations are its
+cost, its difficulty with transparent or specular surfaces such as glass and polished
+metal, degraded performance in rain, fog, or dust, and the fact that a single planar
+scanner perceives only one horizontal slice of the world and is blind to obstacles
+above or below it.
+
+**Cameras** measure light, producing a dense two-dimensional array of colour
+intensities. No other sensor conveys as much information per measurement, which is why
+vision underpins object recognition, scene understanding, and much of modern robot
+perception (@sec-cv, @sec-object-detection). That richness is also the difficulty. A
+camera provides no direct measurement of distance; recovering three-dimensional
+structure from images requires additional computation or assumptions. Cameras are
+sensitive to illumination — glare, shadow, and darkness all degrade them — and their
+data volume strains both bandwidth and processing.
+
+**Depth cameras** recover the missing distance dimension directly, outputting a
+per-pixel range image alongside colour. They achieve this by projecting a known
+infrared pattern and observing its deformation (structured light), by timing reflected
+light per pixel (time-of-flight), or by comparing two offset lenses (stereo). The
+result is a compact, close-range three-dimensional view well suited to manipulation
+and obstacle detection indoors. Their weaknesses are limited range (typically a few
+metres), degradation in bright sunlight that overwhelms the infrared projection, and
+characteristic errors at object edges and on reflective or absorptive surfaces.
+
+**Ultrasonic sensors** emit a pulse of sound and time its echo. They are inexpensive,
+detect transparent surfaces that defeat LiDAR, and function in complete darkness. In
+exchange they are slow, short-range, and coarse: sound spreads in a wide cone, so an
+ultrasonic sensor reports that *something* is near without indicating where within
+that cone it lies.
+
+**Global positioning system (GPS)** receivers estimate absolute position on the
+Earth's surface by timing signals from orbiting satellites. GPS is the rare sensor
+that supplies drift-free absolute position, which makes it the natural anchor for
+outdoor navigation. It is, however, unavailable indoors and unreliable among tall
+buildings or dense foliage, its accuracy without augmentation is on the order of
+metres rather than centimetres, and its update rate is low.
+
+The complementary nature of these sensors is summarized below; the pattern of trading
+one virtue for another recurs throughout robotics.
+
+| Sensor | Measures | Key strengths | Key limitations |
+| --- | --- | --- | --- |
+| Encoder | Wheel rotation | Cheap, fast, precise | Drifts; blind to wheel slip |
+| IMU | Acceleration, angular rate | Fast, no external reference | Drifts rapidly when integrated |
+| LiDAR | Distance (angular scan) | Accurate, long range, works in dark | Costly; struggles with glass, fog |
+| Camera | Light intensity | Very information-rich | No direct depth; light-sensitive |
+| Depth camera | Per-pixel distance | Dense 3D, compact | Short range; poor in sunlight |
+| Ultrasonic | Distance (sound echo) | Cheap; sees transparent surfaces | Slow, coarse, short range |
+| GPS | Absolute position | Drift-free, global | Outdoor only; metre-level accuracy |
+
+### From raw signals to information
+
+A sensor does not deliver the quantity an engineer wants; it delivers a stream of
+numbers with physical characteristics that must be understood before those numbers can
+be trusted. Four properties govern this translation.
+
+The **sampling rate** is how often the sensor is read, measured in hertz. It sets an
+absolute ceiling on how quickly the robot can perceive change: a 10 Hz LiDAR delivers a
+fresh view only every 100 ms, so an obstacle appearing between scans is invisible until
+the next one. A classical result, the *Nyquist–Shannon sampling theorem*, states that
+to reconstruct a signal faithfully the sampling rate must exceed twice the highest
+frequency present in the signal; sampling too slowly produces *aliasing*, in which fast
+variations masquerade as slow ones. The perception loop can therefore be no faster than
+its slowest essential sensor.
+
+The **resolution** is the smallest change the sensor can distinguish, fixed largely by
+the number of bits used to represent each reading. An analog-to-digital converter with
+$n$ bits divides its input range into $2^n$ discrete levels; a reading falling between
+two levels is rounded, introducing *quantization error*. A 12-bit encoder resolves one
+revolution into $4096$ steps, so its finest measurable rotation is roughly $0.088°$,
+and no downstream computation can recover angular detail finer than that.
+
+**Noise** is the random component of a measurement. Even a perfectly still sensor
+reports slightly different values on successive reads, scattered about the true value.
+Noise is characterized statistically — most often by a standard deviation quantifying
+the spread — and this characterization is precisely the input that state estimators
+require in order to weight each measurement appropriately (@sec-fusion). A sensor
+without a known noise model cannot be fused correctly with others.
+
+**Bandwidth** here denotes the volume of data a sensor produces per unit time, the
+product of its resolution and its rate. It is the constraint that most often surprises
+newcomers, because it determines whether the compute and communication systems can keep
+up. A single colour camera at $1920 \times 1080$ pixels, three bytes per pixel, and 30
+frames per second generates roughly $1920 \times 1080 \times 3 \times 30 \approx 186$
+megabytes per second — far more than a low-power processor can analyse in real time, and
+enough to saturate a modest network link. Bandwidth is what forces the compute choices
+discussed below.
+
+::: {.callout-important title="A sensor is a model, not a window"}
+No sensor reports ground truth. Each returns a sampled, quantized, noisy, band-limited
+proxy for a physical quantity, valid only within a stated range and set of conditions.
+Every perception and estimation algorithm in this book is, at bottom, an attempt to
+recover a trustworthy estimate of the world from such imperfect proxies. Treating a
+sensor reading as if it were the truth is the most common source of robotics failures,
+and the reason @sec-math develops the probability needed to reason about uncertainty.
+:::
+
+## Actuators: how a robot acts
+
+An **actuator** converts a control signal, usually accompanied by electrical power,
+into physical motion or force. For the wheeled robots of this book the dominant
+actuator is the electric motor, of which three types recur.
+
+A **DC motor** spins continuously when a voltage is applied, with speed rising with
+voltage and torque rising with current. DC motors are simple, inexpensive, and deliver
+high speed, but on their own they offer no information about position and only crude
+control of it. They are therefore paired with a *gearbox*, which trades speed for
+torque, and an *encoder*, which closes the loop by reporting the resulting rotation.
+The combination of a DC motor, gearbox, and encoder — a *gearmotor* with feedback — is
+the standard drive for a differential-drive robot's wheels.
+
+A **servo motor** integrates a motor, gearbox, sensor, and control circuit into one
+unit that moves to a commanded position or holds a commanded speed and corrects itself
+against disturbance. Servos are the natural choice where a specific angle must be
+achieved and maintained — steering a joint, aiming a sensor, actuating a gripper. Their
+precision and built-in feedback come at higher cost and, in hobby-grade units, limited
+range of travel.
+
+A **stepper motor** advances in fixed angular increments, one *step* per command pulse,
+so its position can be commanded precisely without any feedback sensor by simply
+counting the pulses issued. This makes steppers attractive for open-loop precision in
+3D printers and camera mounts. The cost is efficiency and reliability under load: a
+stepper draws substantial current even while holding still, and if overloaded it
+silently *skips* steps, losing track of its position with no error reported.
+
+Beyond wheels, **grippers** and other **end effectors** let a robot manipulate objects.
+A gripper's actuator must be controllable in force as well as position — enough grip to
+hold an object, not so much as to crush it — which is why force-sensing and compliant
+designs matter for manipulation. Mobile manipulation, mounting an arm on a mobile base,
+combines the actuation concerns of both.
+
+The choice among actuators is governed by three quantities in tension. **Torque** is
+the rotational force available, which sets what loads the actuator can move or hold.
+**Speed** is how fast it can move, and for a given motor and power supply, speed and
+torque trade against each other: a gearbox that multiplies torque divides speed in the
+same proportion. **Precision** is how finely and repeatably position can be commanded.
+No single actuator maximizes all three, and the engineering task is to match the
+profile to the job.
+
+| Actuator | Motion | Precision | Feedback | Typical use |
+| --- | --- | --- | --- | --- |
+| DC motor + encoder | Continuous rotation | Moderate (closed loop) | External encoder | Drive wheels |
+| Servo motor | Bounded position | High | Built in | Joints, steering, grippers |
+| Stepper motor | Incremental rotation | High (open loop) | None (counts steps) | Precise positioning, low load |
+
+For the running example, each drive wheel is powered by a DC gearmotor with an encoder:
+the gearbox supplies the torque to accelerate the robot, the motor supplies adequate
+speed, and the encoder supplies the odometry that later chapters build upon. The
+trade-off is deliberate and typical — precision in position is sacrificed for the
+torque and speed a mobile base needs, and the lost precision is recovered downstream by
+fusing encoder odometry with other sensors.
+
+## Compute: where the thinking happens
+
+The *think* stage runs on a processor, and the appropriate class of processor depends
+on the computation demanded. Three broad tiers span the field.
+
+A **microcontroller** is a small, inexpensive, low-power chip that runs a single
+program directly on the hardware, without an operating system intervening. Its virtue
+is *determinism*: because nothing preempts it, it executes a control loop at a fixed,
+guaranteed rate. This makes microcontrollers ideal for low-level tasks that must never
+be late — reading encoders, driving motors, running a tight feedback loop — but their
+modest processing power puts perception and planning out of reach.
+
+A **single-board computer (SBC)** is a complete computer on one board, running a
+full operating system such as Linux. A Raspberry Pi represents the general-purpose end
+of this class, capable of running the ROS 2 software stack introduced in @sec-ros2-start,
+handling communication, and coordinating the robot's behaviour. An NVIDIA Jetson adds
+an onboard graphics processing unit (GPU), enabling the parallel computation that
+neural-network perception demands (@sec-object-detection), and is consequently the
+common choice when a mobile robot must run deep-learning models without a network
+connection. SBCs are far more capable than microcontrollers but draw more power and,
+because they run a multitasking operating system, cannot by themselves guarantee that
+any single task meets a hard deadline.
+
+A **GPU workstation** is a full desktop or server with a powerful discrete GPU. It is
+the platform for training machine-learning models (@sec-ml-foundations, @sec-rl) and
+for perception too heavy for onboard hardware, but it is fixed in place and power-hungry.
+A common architecture divides labour across tiers: a workstation trains a model
+offline, the trained model is deployed to a Jetson aboard the robot for real-time
+inference, and a microcontroller handles the hard-real-time motor control beneath it.
+
+::: {.callout-note title="Definition"}
+A **real-time** system is one whose correctness depends not only on producing the right
+result but on producing it within a guaranteed time bound. A *hard* real-time task
+fails outright if it misses its deadline; a *soft* real-time task merely degrades.
+:::
+
+Real-time constraints explain the division of labour above. A balancing or wheel-speed
+control loop is hard real-time: a command that arrives ten milliseconds late can
+destabilize the robot, so such loops belong on a deterministic microcontroller. A path
+planner is soft real-time: a plan computed slightly late is still useful, so it can run
+on an operating system that occasionally pauses it. Matching each task to a platform
+that can meet its timing requirement — rather than running everything on the most
+powerful available processor — is a central design decision. In simulation these
+timing questions are muted, since the simulator can slow the passage of virtual time to
+match available compute, but they return in force on physical hardware and are worth
+understanding from the outset.
+
+## Power budgets
+
+Every component consumes electrical power, and on an untethered robot that power comes
+from a finite battery. A **power budget** is an accounting of supply against demand: the
+energy the battery stores against the rate at which the components draw it.
+
+Energy storage is quoted in watt-hours (Wh), the product of the battery's voltage and
+its charge capacity in ampere-hours (Ah). Each component draws a current that, times
+the supply voltage, gives its power consumption in watts. Dividing available energy by
+total power draw yields, to a first approximation, the operating time:
+
+$$
+t_{\text{run}} \;\approx\; \frac{E_{\text{battery}} \,[\text{Wh}]}{P_{\text{total}} \,[\text{W}]}.
+$$
+
+A robot carrying a 100 Wh battery and drawing 50 W runs for roughly two hours. The
+approximation is optimistic — batteries should not be fully discharged, their capacity
+falls in the cold, and motors draw far more than their nominal current when
+accelerating or stalled — so a prudent design applies a safety margin and sizes for the
+*peak* draw, not merely the average.
+
+The reason this deserves its own section is that power is where laboratory success and
+field success diverge. On a bench the robot is tethered to wall power and idle, drawing
+little; in the field it runs on battery under load, and the very components that make it
+capable — a GPU for perception, motors climbing a slope — are the ones that drain it
+fastest. A design that ignores the power budget "works on the desk" and fails on the
+floor. The trade-off is unavoidable: more sensing and more compute buy more capability
+at the cost of more power and less endurance, and the engineer must place the balance
+deliberately.
+
+::: {.callout-tip title="Why this matters"}
+Power couples the three subsystems that the rest of this book treats separately. A
+richer sensor suite raises data bandwidth, which demands more compute, which draws more
+power, which shortens endurance or forces a heavier battery, which demands stronger
+actuators to carry it. Hardware choices cannot be made in isolation; the bill of
+materials is a single interlocking system, which is exactly why this chapter's project
+asks you to justify it as a whole.
+:::
+
+## Hands-on project: spec a bill of materials for the simulated robot
+
+The objective of this project is to reason about hardware as an integrated system by
+producing and defending a **bill of materials (BOM)** for the book's simulated
+differential-drive robot. No purchasing or programming is required; the deliverable is
+a justified specification. Although the robot lives in simulation, specifying it as if
+it were physical forces the trade-off reasoning this chapter develops, and the same
+component list determines which sensors and actuators must be modelled in the Gazebo
+description built in @sec-sim. (An optional worked reference specification is provided
+in `code/ch02-anatomy/`.)
+
+Produce a specification table listing each component the robot requires, and accompany
+it with a written justification addressing the following:
+
+1. **Sensing.** Choose a sensor suite sufficient for the robot to perform odometry and
+   to detect obstacles for the navigation of @sec-nav2. For each sensor, state what it
+   measures, why it is included, and which limitation from this chapter motivates
+   pairing it with another sensor.
+2. **Actuation.** Specify the drive actuators for a differential-drive base and justify
+   the torque, speed, and precision trade-off implied by the choice.
+3. **Compute.** Select a compute platform (or a combination across tiers) and defend it
+   against the real-time and bandwidth demands of the tasks in later chapters,
+   estimating the camera and LiDAR data bandwidth as part of the argument.
+4. **Power.** Estimate the total power draw, choose a battery, and compute the expected
+   runtime, stating the safety margin you apply and why.
+
+A strong submission makes the couplings explicit: it shows how the sensing choice
+drives the compute choice, and how both drive the power choice.
+
+## Exercises
+
+1. ⭐ Match each of five sensors (encoder, IMU, LiDAR, depth camera, GPS) to the one of five tasks it is best suited for (indoor obstacle detection, wheel odometry, absolute outdoor position, detecting body rotation, long-range mapping), and justify each pairing in one sentence.
+2. ⭐ Explain, with reference to drift, why a robot cannot navigate reliably over long distances using wheel encoders alone, and name the class of sensor whose measurements correct that drift.
+3. ⭐⭐ Compute the total data bandwidth, in megabytes per second, of a robot equipped with one $1280 \times 720$ colour camera (3 bytes per pixel) at 30 Hz and one 2D LiDAR returning 1080 range readings (4 bytes each) at 10 Hz. State which sensor dominates and what this implies for the compute platform.
+4. ⭐⭐ A DC gearmotor is offered with two gearboxes: one giving high speed and low torque, the other low speed and high torque. Explain the physical trade-off and recommend one for a robot that must climb a gentle ramp while carrying a payload, justifying the choice.
+5. ⭐⭐⭐ Given a 96 Wh battery, a Jetson-class computer drawing 15 W, two drive motors drawing 20 W each under load, and a sensor suite drawing 5 W, estimate the robot's runtime. Then apply a realistic safety margin, account for the fact that motors draw roughly triple their nominal current during acceleration, and discuss how you would revise the component selection if the required mission time were three hours.
+
+## Summary
+
+A robot is an integrated system of sensors, actuators, compute, and power, and its
+capabilities emerge from how these are chosen together rather than from any component in
+isolation. Sensors convert physical quantities into signals and divide into
+proprioceptive types, which measure the robot's own state precisely but drift, and
+exteroceptive types, which measure the world absolutely but noisily; robust perception
+fuses the two. Every sensor reading is a sampled, quantized, noisy, band-limited proxy
+for the truth, characterized by its rate, resolution, noise, and bandwidth. Actuators
+convert commands into motion, trading torque against speed against precision, with DC
+gearmotors, servos, and steppers each occupying a distinct point in that space. Compute
+spans deterministic microcontrollers for hard-real-time control, single-board computers
+for coordination and onboard perception, and GPU workstations for training, matched to
+tasks by their timing requirements. Power ties the whole together, and a design that
+ignores its budget succeeds on the bench and fails in the field. This hardware literacy
+underlies the mathematics of @sec-math and every system built in the chapters that
+follow.
+
+**Key terms:** sensor, actuator, proprioceptive, exteroceptive, encoder, IMU, LiDAR,
+depth camera, odometry, drift, sampling rate, resolution, quantization, noise,
+bandwidth, DC motor, servo, stepper, torque–speed trade-off, microcontroller,
+single-board computer, GPU, real-time, power budget.

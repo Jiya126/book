@@ -1,0 +1,191 @@
+# Math Reference {#sec-math-ref}
+
+This appendix collects, in compact form, the mathematical results the book relies on.
+It is a reference to consult while reading, not a tutorial; the concepts are motivated
+and developed where they are first used, principally in @sec-math (transforms and
+probability), @sec-fusion (Kalman filtering), and @sec-nav2 (search and cost). Notation
+follows the chapters: scalars in italics ($x$), vectors in bold lowercase
+($\mathbf{v}$), and matrices in uppercase ($R$, $T$).
+
+## Linear algebra
+
+**Vectors and norms.** A point or direction in the plane is $\mathbf{v} = (x, y)$,
+and in space $\mathbf{v} = (x, y, z)$. Its Euclidean length is
+
+$$
+\lVert \mathbf{v} \rVert = \sqrt{x^2 + y^2 + z^2}.
+$$
+
+**Dot product.** For vectors $\mathbf{a}$ and $\mathbf{b}$,
+
+$$
+\mathbf{a} \cdot \mathbf{b} = \sum_i a_i b_i = \lVert \mathbf{a} \rVert\,\lVert \mathbf{b} \rVert \cos\theta,
+$$
+
+where $\theta$ is the angle between them. The dot product is zero exactly when the
+vectors are orthogonal, which is the basis of many geometric tests.
+
+**Cross product.** In three dimensions, $\mathbf{a} \times \mathbf{b}$ is a vector
+orthogonal to both, with magnitude $\lVert \mathbf{a} \rVert\,\lVert \mathbf{b} \rVert \sin\theta$.
+It is used to construct perpendicular directions and to reason about rotation axes.
+
+**Matrix–vector product.** A matrix $A$ transforms a vector by
+$\mathbf{y} = A\mathbf{x}$. Matrix multiplication is **associative** but **not
+commutative** — $AB \neq BA$ in general — a fact with direct physical meaning for
+transforms below, where the order of operations is the order in which they are applied.
+
+**Transpose and inverse.** The transpose $A^\top$ exchanges rows and columns. The
+inverse $A^{-1}$ satisfies $A A^{-1} = I$, where $I$ is the identity. For
+the rotation matrices below, the inverse is simply the transpose — a convenient and
+frequently used property.
+
+## Coordinate frames and rotations
+
+**2D rotation.** A rotation by angle $\theta$ about the origin is
+
+$$
+R(\theta) =
+\begin{bmatrix}
+\cos\theta & -\sin\theta \\
+\sin\theta & \phantom{-}\cos\theta
+\end{bmatrix}.
+$$
+
+Rotation matrices are **orthogonal**: $R^{-1} = R^\top$, and $\det R = 1$.
+
+**3D rotations** about the principal axes are
+
+$$
+R_x(\theta) =
+\begin{bmatrix}
+1 & 0 & 0 \\
+0 & \cos\theta & -\sin\theta \\
+0 & \sin\theta & \phantom{-}\cos\theta
+\end{bmatrix},\quad
+R_y(\theta) =
+\begin{bmatrix}
+\phantom{-}\cos\theta & 0 & \sin\theta \\
+0 & 1 & 0 \\
+-\sin\theta & 0 & \cos\theta
+\end{bmatrix},\quad
+R_z(\theta) =
+\begin{bmatrix}
+\cos\theta & -\sin\theta & 0 \\
+\sin\theta & \phantom{-}\cos\theta & 0 \\
+0 & 0 & 1
+\end{bmatrix}.
+$$
+
+A general orientation may be written as a product of these (an Euler-angle
+representation), bearing in mind that the order of multiplication matters.
+
+**Quaternions.** To avoid the singularities ("gimbal lock") of Euler angles,
+three-dimensional orientation is commonly represented by a unit quaternion $q = (x, y, z, w)$
+with $x^2 + y^2 + z^2 + w^2 = 1$. ROS 2 represents all orientations this way
+(@sec-sim). The details are developed in @sec-math; for reference, the identity (no
+rotation) orientation is $q = (0, 0, 0, 1)$.
+
+## Homogeneous transformations
+
+A rotation $R$ together with a translation $\mathbf{t}$ is combined into a
+single **homogeneous transformation matrix**. In three dimensions,
+
+$$
+T =
+\begin{bmatrix}
+R & \mathbf{t} \\
+\mathbf{0}^\top & 1
+\end{bmatrix}
+=
+\begin{bmatrix}
+r_{11} & r_{12} & r_{13} & t_x \\
+r_{21} & r_{22} & r_{23} & t_y \\
+r_{31} & r_{32} & r_{33} & t_z \\
+0 & 0 & 0 & 1
+\end{bmatrix},
+$$
+
+acting on a point written in homogeneous coordinates $\tilde{\mathbf{p}} = (x, y, z, 1)^\top$
+by $\tilde{\mathbf{p}}' = T\,\tilde{\mathbf{p}}$.
+
+**Composition.** Transforms compose by matrix multiplication. If $T_{A \leftarrow B}$
+expresses frame $B$ in frame $A$, then
+
+$$
+T_{A \leftarrow C} = T_{A \leftarrow B}\, T_{B \leftarrow C}.
+$$
+
+Because multiplication is not commutative, the order encodes the physical chaining of
+frames — the mechanism underlying the TF tree of @sec-sim.
+
+**Inverse.** The inverse transform is
+
+$$
+T^{-1} =
+\begin{bmatrix}
+R^\top & -R^\top \mathbf{t} \\
+\mathbf{0}^\top & 1
+\end{bmatrix},
+$$
+
+which converts coordinates in the opposite direction between the two frames.
+
+## Probability
+
+**Random variables and distributions.** A sensor reading is modelled as a random
+variable whose behaviour is described by a probability distribution. For a continuous
+variable the distribution is a probability density $p(x)$ with $\int p(x)\,dx = 1$.
+
+**Expectation and variance.** The mean (expected value) and variance summarize a
+distribution:
+
+$$
+\mu = \mathbb{E}[X] = \int x\, p(x)\, dx,\qquad
+\sigma^2 = \mathbb{E}[(X - \mu)^2].
+$$
+
+The variance (or its square root, the standard deviation $\sigma$) quantifies
+uncertainty — the central quantity in state estimation (@sec-fusion).
+
+**The Gaussian distribution.** The normal, or Gaussian, distribution is the workhorse
+of robotic state estimation because it is fully described by a mean and variance and is
+preserved under the linear operations of the Kalman filter. In one dimension,
+
+$$
+p(x) = \frac{1}{\sqrt{2\pi\sigma^2}}\,
+\exp\!\left(-\frac{(x - \mu)^2}{2\sigma^2}\right).
+$$
+
+Its multivariate form, with mean vector $\boldsymbol{\mu}$ and covariance matrix
+$\Sigma$, is the representation of belief used in @sec-fusion.
+
+**Bayes' rule.** The relationship between a prior belief, new evidence, and the updated
+(posterior) belief is
+
+$$
+p(x \mid z) = \frac{p(z \mid x)\, p(x)}{p(z)}.
+$$
+
+This is the foundation of the recursive predict–correct cycle common to the Bayes
+filter, the Kalman filter (@sec-fusion), and Monte Carlo localization (@sec-slam).
+
+## Search and cost
+
+For the graph search underlying path planning (@sec-nav2): with $g(n)$ the cost of
+the best known path from the start to node $n$ and $h(n)$ an estimate of the
+remaining cost to the goal, A\* expands nodes in order of
+
+$$
+f(n) = g(n) + h(n).
+$$
+
+The heuristic $h(n)$ is **admissible** if it never overestimates the true remaining
+cost, $h(n) \le h^*(n)$; an admissible heuristic guarantees that A\* returns an
+optimal path, and $h(n) = 0$ reduces A\* to Dijkstra's algorithm.
+
+## Where to go deeper
+
+The treatments above are deliberately terse. For fuller, robotics-oriented developments
+of this material, the references collected at the end of the book are the natural next
+step — in particular Corke's *Robotics, Vision and Control* for transforms and geometry,
+and Thrun, Burgard, and Fox's *Probabilistic Robotics* for the probabilistic methods.

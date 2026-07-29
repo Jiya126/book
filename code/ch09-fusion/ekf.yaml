@@ -1,0 +1,46 @@
+# Chapter 9 — robot_localization EKF configuration.
+#
+# Fuses wheel odometry (/odom) and IMU (/imu) into a single continuous pose,
+# published as odometry/filtered and as the odom -> base_link transform. Rename
+# odom0 / imu0 below to match your robot's actual topics (see the README).
+#
+# The 15-element *_config vectors select which components of each message the
+# filter trusts, in this order:
+#   x,     y,     z,
+#   roll,  pitch, yaw,
+#   vx,    vy,    vz,
+#   vroll, vpitch, vyaw,
+#   ax,    ay,     az
+ekf_filter_node:
+  ros__parameters:
+    frequency: 30.0
+    two_d_mode: true            # planar robot: ignore roll, pitch, and z
+    publish_tf: true
+
+    odom_frame: odom
+    base_link_frame: base_link
+    map_frame: map
+    world_frame: odom           # fuse to odom: smooth and continuous, no jumps
+
+    # Wheel odometry: trust the planar linear velocities and the yaw rate, which
+    # it measures well; ignore its absolute pose, which drifts with wheel slip.
+    odom0: /odom
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  true,  false,
+                   false, false, true,
+                   false, false, false]
+    odom0_differential: false
+    odom0_queue_size: 10
+
+    # IMU: trust yaw (absolute heading), the yaw rate, and the planar linear
+    # accelerations; ignore its noisy integrated position.
+    imu0: /imu
+    imu0_config: [false, false, false,
+                  false, false, true,
+                  false, false, false,
+                  false, false, true,
+                  true,  true,  false]
+    imu0_differential: false
+    imu0_queue_size: 10
+    imu0_remove_gravitational_acceleration: true

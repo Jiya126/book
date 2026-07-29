@@ -1,0 +1,460 @@
+# Reinforcement Learning for Robot Control {#sec-rl}
+
+::: {.callout-tip title="Learning objectives"}
+By the end of this chapter you will be able to:
+
+- Explain the reinforcement learning loop and identify the agent, environment, state, action, and reward in a robot control task.
+- Frame a control problem as a Markov decision process using standard formal notation.
+- Describe, at an intuitive level, what a policy and a value function are and how they relate.
+- Explain why reward design — not the learning algorithm — is usually the hardest part of an RL project.
+- Justify the use of massively parallel simulation, such as NVIDIA Isaac Sim, for training robot policies.
+- Recognize the principal pitfalls of RL — reward hacking, training instability, and safety — and the sim-to-real considerations that govern deployment.
+:::
+
+## Introduction
+
+The learning we studied in @sec-ml-foundations was largely concerned with perception:
+mapping sensor data to labels. This chapter turns to *behaviour*. Reinforcement
+learning (RL) is the branch of machine learning concerned with learning to *act* —
+with acquiring, through trial and error, a strategy that achieves a goal over time.
+Where a supervised model is told the correct answer for each input, an RL agent is
+told only how good the consequences of its actions were, often long after the fact, and
+must discover for itself which actions are worth taking. This makes RL the natural
+framework for control tasks that resist direct programming: keeping a legged robot
+balanced, coordinating a gait, threading through moving obstacles.
+
+RL is also, of the methods in this book, the one most easily misapplied. A hand-coded
+controller such as the Nav2 stack of @sec-nav2 is predictable, inspectable, and works
+without training; an RL policy must be trained at length, may exploit loopholes in its
+reward, and offers few guarantees. The purpose of this chapter is not to present RL as
+a replacement for classical control but to establish when it earns its cost, and to
+develop the conceptual machinery — the RL loop, the Markov decision process, policies
+and value functions, and above all reward design — needed to use it competently. The
+hands-on project trains an RL controller in simulation and compares it head-to-head
+with a hand-coded baseline, so that its costs and benefits can be judged rather than
+assumed.
+
+## The reinforcement learning loop
+
+Reinforcement learning formalizes an intuition familiar from animal learning: an
+**agent** interacts with an **environment**, and behaviour that leads to good outcomes
+is reinforced. The interaction proceeds in discrete time steps, forming a loop that is
+the direct dynamical counterpart of the sense–think–act cycle of @sec-what-is-a-robot.
+
+At each step $t$, the agent observes the **state** $s_t$ of the environment,
+selects an **action** $a_t$, and the environment responds by transitioning to a new
+state $s_{t+1}$ and emitting a scalar **reward** $r_{t+1}$. The reward is the only
+measure of success the agent receives; there is no supervisor providing correct
+actions. The agent's objective is to choose actions so as to maximize the total reward
+accumulated over the long run, not merely the immediate reward — a distinction that is
+the source of most of RL's difficulty and most of its power. @fig-rl-loop shows this interaction.
+
+```{mermaid}
+%%| label: fig-rl-loop
+%%| fig-cap: "The reinforcement learning loop: the agent acts on the environment, which returns a new state and a reward."
+%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '18px'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 60, 'rankSpacing': 150, 'diagramPadding': 26, 'padding': 18, 'useMaxWidth': true}}}%%
+flowchart LR
+  AG["<b>Agent</b><br/><small>policy &pi;: state &rarr; action</small>"]:::think ==>|"action <i>a</i>"| EN["<b>Environment</b><br/><small>world / simulator</small>"]:::sense
+  EN -->|"next state <i>s'</i>"| AG
+  EN -->|"reward <i>r</i>"| AG
+  classDef sense fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20,stroke-width:2px;
+  classDef think fill:#E3F2FD,stroke:#1565C0,color:#0D47A1,stroke-width:2px;
+```
+
+The mapping between this vocabulary and a concrete robot is direct. Consider the
+running example of a differential-drive robot learning to avoid obstacles:
+
+- The **agent** is the control policy running on the robot.
+- The **environment** is the robot's body together with the world it moves through —
+  in training, the Gazebo or Isaac simulation.
+- The **state** is what the agent observes: perhaps the most recent laser scan, the
+  robot's velocity, and the direction to its goal.
+- The **action** is the command it issues: a linear and angular velocity for the
+  wheels.
+- The **reward** encodes what we want: progress toward the goal earns positive reward,
+  a collision earns a large negative reward.
+
+::: {.callout-note title="Definition"}
+**Reinforcement learning** is the problem of learning a mapping from states to actions
+— a *policy* — through interaction with an environment, so as to maximize the expected
+cumulative reward over time. Its feedback is *evaluative* (how good was the outcome)
+rather than *instructive* (what the correct action was), and it may be *delayed*,
+arriving many steps after the actions responsible for it.
+:::
+
+The delay is essential. A robot that drives into a corner may not be penalized until
+several steps later, when it can no longer make progress; an agent that plays a long
+game may not be rewarded until the end. Learning which of many past actions deserve
+credit for a later outcome is called the **credit assignment problem**, and solving it
+is much of what RL algorithms do.
+
+## Markov decision processes
+
+The reinforcement learning problem is made precise by the **Markov decision process
+(MDP)**, the standard mathematical model of sequential decision-making under
+uncertainty. An MDP is defined by a tuple
+
+$$
+\mathcal{M} = \langle \mathcal{S}, \mathcal{A}, P, R, \gamma \rangle,
+$$
+
+whose components are as follows.
+
+- $\mathcal{S}$ is the set of **states** the environment can occupy.
+- $\mathcal{A}$ is the set of **actions** available to the agent.
+- $P(s' \mid s, a)$ is the **transition function**: the probability of arriving in
+  state $s'$ after taking action $a$ in state $s$. It captures the environment's
+  dynamics, including their randomness.
+- $R(s, a)$ is the **reward function**: the (expected) immediate reward for taking
+  action $a$ in state $s$.
+- $\gamma \in [0, 1]$ is the **discount factor**, which weights future rewards
+  relative to immediate ones.
+
+The defining property of an MDP is the **Markov property**: the transition and reward
+depend only on the current state and action, not on the full history of how the agent
+reached that state. Formally,
+
+$$
+P(s_{t+1} \mid s_t, a_t, s_{t-1}, a_{t-1}, \dots) = P(s_{t+1} \mid s_t, a_t).
+$$
+
+The Markov property is what makes the state the sufficient basis for decision-making:
+if it holds, the agent loses nothing by forgetting the past and acting on the present
+state alone. This places a real design burden on the engineer, because *the state must
+be chosen to contain everything relevant to the decision*. If a balancing robot's
+state includes its tilt angle but omits its angular velocity, the state is not Markov —
+the same angle can be recovering or falling — and no policy can act well on it. Much of
+the art of applying RL to a robot lies in defining a state representation that is
+genuinely Markov while remaining small enough to learn from.
+
+The agent seeks to maximize the **return**, the discounted sum of future rewards from
+time $t$ onward:
+
+$$
+G_t = r_{t+1} + \gamma\, r_{t+2} + \gamma^2 r_{t+3} + \cdots
+     = \sum_{k=0}^{\infty} \gamma^{k}\, r_{t+k+1}.
+$$
+
+The discount factor $\gamma$ has both a mathematical and a behavioural role.
+Mathematically, with $\gamma < 1$ the infinite sum converges for bounded rewards.
+Behaviourally, $\gamma$ sets the agent's *horizon*: a value near $0$ makes the
+agent myopic, caring only about immediate reward, while a value near $1$ makes it
+far-sighted, willing to forgo immediate reward for larger gains later. For a robot,
+$\gamma$ is a genuine design parameter — a navigation task that rewards only reaching
+a distant goal requires a $\gamma$ close to $1$ for that distant reward to
+influence early actions at all.
+
+## Policies and value functions
+
+The object the agent ultimately learns is a **policy**, denoted $\pi$. A policy is a
+rule for choosing actions from states: $\pi(a \mid s)$ gives the probability of
+taking action $a$ in state $s$ (a deterministic policy is the special case that
+assigns all probability to one action). The policy *is* the learned controller; once
+training is complete, running the robot means, at each step, observing the state and
+sampling an action from the policy. The entire goal of reinforcement learning is to
+find a policy that maximizes expected return.
+
+To search for good policies, RL algorithms lean on **value functions**, which quantify
+how good states and actions are under a given policy. The **state-value function**
+$V^{\pi}(s)$ is the expected return from starting in state $s$ and following policy
+$\pi$ thereafter:
+
+$$
+V^{\pi}(s) = \mathbb{E}_{\pi}\!\left[\, G_t \mid s_t = s \,\right].
+$$
+
+The **action-value function** $Q^{\pi}(s, a)$ is the analogous quantity when the
+agent first takes a specific action $a$ and follows $\pi$ afterward:
+
+$$
+Q^{\pi}(s, a) = \mathbb{E}_{\pi}\!\left[\, G_t \mid s_t = s,\; a_t = a \,\right].
+$$
+
+The intuition is what matters here. A value function is a *prediction of long-run
+reward*, and it is precisely what lets an agent solve the credit assignment problem: if
+it can estimate that some state is valuable, it can prefer actions that lead there even
+when the reward for reaching it lies many steps in the future. Value functions and
+policies are the two levers of RL algorithms. *Value-based* methods learn $Q$ and act
+greedily with respect to it; *policy-based* methods adjust the policy's parameters
+directly to increase return; and *actor–critic* methods, which dominate modern robot
+RL, do both at once — an *actor* representing the policy and a *critic* representing a
+value function that guides the actor's improvement. This chapter does not derive the
+learning rules; the essential mental model is that the agent alternates between
+*evaluating* how good its current behaviour is and *improving* it in the direction the
+value estimates recommend.
+
+## Reward shaping: the hard part
+
+It is tempting to assume that the difficulty of RL lies in the learning algorithm. In
+practice, for robotics, the algorithm is often the easy part — mature implementations
+are freely available — and the hard, project-defining work is designing the reward
+function. The reward is the *only* expression of what we want the robot to do, and the
+agent will optimize exactly what the reward says, not what the designer meant.
+
+A **sparse reward** — one that is zero everywhere except at success, such as $+1$ for
+reaching a goal and $0$ otherwise — is the most honest specification of a task, but
+it is often unlearnable: an agent exploring at random may never stumble upon success,
+so it never receives the signal that would let it learn. **Reward shaping** is the
+practice of adding intermediate rewards that guide the agent toward the goal — for a
+navigation task, a small positive reward proportional to progress made toward the goal
+each step. Shaping can transform an intractable problem into an easy one.
+
+Shaping is also where projects most often go wrong, because *the agent optimizes the
+reward as literally written, exploiting any gap between it and the designer's
+intent*. This failure is **reward hacking**, and it is endemic.
+
+::: {.callout-important title="Why this matters"}
+An RL agent is a relentless literalist. If a cleaning robot is rewarded for the amount
+of dirt it collects, it may learn to dump dirt out and re-collect it. If a locomotion
+agent is rewarded for forward velocity without penalizing energy or instability, it may
+learn a violent, hardware-destroying lurch that maximizes the number the reward
+measures. If an obstacle-avoidance agent is rewarded for distance travelled without
+adequate collision penalty, it may learn to graze obstacles because stopping costs more
+reward than a glancing hit. In every case the agent is doing exactly what it was told;
+the fault is in the reward. Designing rewards that cannot be satisfied in unintended
+ways is the central engineering challenge of applied RL, and it is why RL is not a
+shortcut around thinking carefully about the task.
+:::
+
+Practical reward design is therefore iterative and adversarial: propose a reward,
+train, observe the behaviour it actually produces, identify the loophole the agent
+found, and close it — typically by adding penalty terms (for energy, jerk, proximity to
+obstacles, deviation from a nominal posture) that make the unintended behaviour
+unattractive. A workable navigation reward for the running example might combine a
+progress term, a large terminal penalty for collision, a small per-step time penalty to
+encourage efficiency, and a smoothness penalty on rapid changes in command:
+
+```python
+def compute_reward(state, action, next_state, collided, reached_goal):
+    # Progress toward the goal (positive when distance decreases).
+    progress = state.dist_to_goal - next_state.dist_to_goal
+    reward = 2.0 * progress
+
+    reward -= 0.01                       # per-step time penalty (encourage speed)
+    reward -= 0.001 * action.jerk        # penalize jerky commands (smoothness)
+
+    if collided:
+        reward -= 10.0                   # large penalty dominates any progress gain
+    if reached_goal:
+        reward += 10.0                   # terminal bonus for success
+    return reward
+```
+
+Even this modest reward embodies several deliberate choices — the collision penalty is
+made large enough that no amount of progress can compensate for a crash, and the time
+penalty is kept small so it nudges toward efficiency without discouraging the robot from
+moving at all. Tuning these magnitudes against observed behaviour is the real work.
+
+## Reinforcement learning in simulation
+
+Reinforcement learning is extraordinarily *data-hungry*. Because the agent learns only
+from the consequences of its own actions, it must try an action many times, in many
+states, to estimate its value — and early in training its actions are essentially
+random. A robot control policy may require millions to billions of individual
+time steps of experience before it is competent. Collecting that experience on physical
+hardware is out of the question: it would take years, and the early random flailing
+would destroy the robot. Reinforcement learning for robots is therefore almost always
+performed in **simulation**, and the scale of experience required shapes which
+simulation tools are appropriate.
+
+### Gymnasium and the standard interface
+
+The de facto standard interface for RL environments is **Gymnasium** (the maintained
+successor to OpenAI Gym). It defines a small, uniform contract that separates the
+environment from the learning algorithm: an environment exposes a `reset()` method that
+starts a new episode and returns an initial observation, and a `step(action)` method
+that applies an action and returns the next observation, the reward, whether the
+episode has terminated, and diagnostic information.
+
+```python
+import gymnasium as gym
+
+env = gym.make("RobotObstacleAvoidance-v0")   # a custom environment; see code/ch15-rl/
+obs, info = env.reset(seed=0)
+
+for _ in range(1000):
+    action = policy(obs)                       # the policy under training
+    obs, reward, terminated, truncated, info = env.step(action)
+    if terminated or truncated:
+        obs, info = env.reset()
+```
+
+Because this interface is standardized, mature RL libraries — Stable-Baselines3 is a
+common choice for learning, offering well-tested implementations of algorithms such as
+PPO — can train an agent on *any* environment that conforms to it. The engineer's real
+work is therefore not implementing the learning algorithm but building a faithful
+environment: defining the state and action spaces, coupling the simulator, and — as the
+previous section stressed — designing the reward.
+
+### Why massively parallel simulation matters
+
+A conventional simulator such as Gazebo runs one robot in one world on the CPU, at
+roughly real time. If a policy needs a billion time steps, a single such simulation is
+hopelessly slow. The decisive advance for robot RL has been **GPU-accelerated,
+massively parallel simulation**, exemplified by **NVIDIA Isaac Sim** and its
+learning-oriented framework **Isaac Lab**. These tools simulate the physics of
+thousands of copies of the robot simultaneously on a single GPU, generating experience
+in aggregate at rates orders of magnitude beyond real time.
+
+The consequence is qualitative, not merely quantitative. Experiments that would take
+weeks of wall-clock time on a CPU simulator complete in hours, which makes the
+iterative reward-design loop — train, observe, fix, retrain — practical. Massive
+parallelism also pairs naturally with the **domain randomization** introduced in
+@sec-ml-foundations: each of the thousands of parallel environments can be given
+different physics, textures, and sensor-noise parameters, so a single training run
+exposes the policy to an enormous diversity of conditions. This is the primary modern
+route to sim-to-real transfer, and it is why this book, which otherwise runs entirely on
+a laptop with Gazebo and RViz, introduces Isaac Sim specifically here: scalable
+reinforcement learning is the one task whose data demands genuinely require the GPU.
+
+::: {.callout-note title="Definition"}
+**Massively parallel simulation** runs thousands of independent copies of a robot and
+its environment concurrently on a GPU, so that reinforcement-learning experience is
+gathered at rates far above real time. Combined with per-environment domain
+randomization, it is the dominant method for producing robot policies that transfer
+from simulation to hardware.
+:::
+
+## Pitfalls
+
+Beyond reward hacking, three further hazards recur in robot reinforcement learning, and
+naming them is the first step to guarding against them.
+
+**Training instability.** Reinforcement learning lacks the stability of supervised
+learning. The data the agent learns from is generated by its own changing policy, so
+the target it is chasing moves as it learns — a feedback loop that can diverge,
+oscillate, or collapse. A run that was improving can suddenly forget everything it had
+learned (**catastrophic forgetting**). Results are also highly sensitive to random
+seeds and hyperparameters, so a single successful run is weak evidence; sound practice
+runs several seeds and reports the distribution of outcomes rather than the best one.
+
+**Exploration versus exploitation.** To improve, an agent must *explore* actions whose
+value it is uncertain about; to perform, it must *exploit* the best actions it has
+found. Too little exploration and the agent settles prematurely on mediocre behaviour;
+too much and it never consolidates what it has learned. Balancing the two is a
+persistent tension with no universal solution.
+
+**Safety, during and after training.** Two distinct safety problems arise. *During*
+training the agent behaves randomly and dangerously, which is the main reason training
+occurs in simulation rather than on hardware. *After* training, the learned policy
+carries all the liabilities of any learned component from @sec-ml-foundations — it
+degrades unpredictably outside its training distribution and resists verification — with
+the added severity that it is now in direct control of the robot's motion. The mature
+response is the same hybrid pattern advocated throughout the book: wrap the learned
+policy in independent, programmed safety layers — velocity and acceleration limits, a
+reactive collision monitor, a geometric safety envelope — that can override any command
+the policy issues, learned or not.
+
+## Sim-to-real transfer
+
+A policy trained in simulation is only useful if it works on the real robot, and the
+sim-to-real gap of @sec-ml-foundations applies to RL with particular force: an RL
+policy is free to *exploit* any inaccuracy in the simulator's physics, and a policy
+that has learned to exploit an unrealistic quirk of the simulator will fail the moment
+it meets real dynamics. The mitigations refine those introduced earlier.
+
+- **Domain randomization**, as above, remains the primary tool: by training across a
+  wide distribution of physical parameters, the policy is forced to be robust rather
+  than to exploit any single set of dynamics, so the real robot falls within the range
+  it has already learned to handle.
+- **System identification** narrows the gap from the other side by measuring the real
+  robot's parameters — masses, friction, motor response — and tuning the simulator to
+  match, so that less randomization is needed.
+- **Conservative action and observation design** helps: policies that command smooth,
+  bounded actions and rely on observations that are cheap and reliable on real hardware
+  transfer more readily than those that depend on quantities the simulator renders more
+  cleanly than reality provides.
+
+A related and complementary approach is **imitation learning**, in which a policy is
+initialized from demonstrations of the desired behaviour — human teleoperation, or a
+hand-coded controller — rather than from random exploration. This sidesteps much of the
+early-training danger and the credit-assignment difficulty, and is often combined with
+reinforcement learning to refine an imitated policy. It is a natural bridge between the
+hand-coded controllers of earlier chapters and fully learned control, and the same
+capacity to follow demonstrated or instructed behaviour reappears in a very different
+form with the language-driven agents of @sec-llm.
+
+## Hands-on project: learned control versus a hand-coded baseline
+
+This project trains a reinforcement-learning controller for obstacle avoidance in
+simulation and evaluates it honestly against a hand-coded baseline, so that the
+trade-offs discussed in this chapter can be measured rather than asserted. The full
+environment, training script, and evaluation harness are in `code/ch15-rl/`.
+
+### The task and the baseline
+
+The simulated differential-drive robot must reach a goal in a cluttered environment
+without colliding. The **baseline** is the Nav2 stack from @sec-nav2 — a mature,
+hand-engineered navigation system that requires no training. Establishing this baseline
+first is deliberate: it embodies the "program it if you can" principle of
+@sec-ml-foundations and sets the bar the learned controller must clear to justify its
+cost.
+
+### The environment and the agent
+
+We wrap the simulated robot in a Gymnasium environment. The observation is a
+down-sampled laser scan together with the robot's velocity and the relative bearing to
+the goal; the action is a continuous linear and angular velocity; the reward is the
+shaped function developed earlier in this chapter (progress, time penalty, smoothness
+penalty, and a dominant collision penalty). We train with PPO from a standard RL library
+across many parallel environments — on a laptop with Gazebo for a modest task, or in
+Isaac Sim with domain randomization for a version that transfers to hardware.
+
+```python
+from stable_baselines3 import PPO
+
+model = PPO("MlpPolicy", env, verbose=1, seed=0)
+model.learn(total_timesteps=2_000_000)   # millions of steps, hence simulation
+model.save("obstacle_avoidance_ppo")
+```
+
+### Comparing fairly
+
+The core of the project is the comparison. We evaluate both controllers on the *same*
+set of held-out start–goal configurations — crucially, layouts not seen during training
+— and report, for each, the success rate (goal reached without collision), the average
+time to goal, the path smoothness, and the collision rate. The expected and instructive
+outcome is nuanced rather than a clean victory for either side: the learned policy may
+be faster or smoother in situations resembling its training distribution, while the
+hand-coded Nav2 baseline is more predictable, needs no training, and degrades more
+gracefully on layouts unlike anything the policy saw. Interpreting this trade-off —
+weighing performance against training cost, verifiability, and robustness — is exactly
+the engineering judgment this chapter aims to develop.
+
+## Exercises
+
+1. ⭐ For the obstacle-avoidance task, identify the agent, environment, state, action, and reward, and explain why the state chosen for the project satisfies (or approximates) the Markov property.
+2. ⭐ Change one term of the reward function — for instance, remove the smoothness penalty or halve the collision penalty — retrain, and describe in writing how the resulting behaviour differs. Relate the change to the corresponding reward term.
+3. ⭐⭐ Vary the discount factor $\gamma$ across several values from near $0$ to near $1$, retrain for each, and explain the change in behaviour in terms of the agent's effective planning horizon.
+4. ⭐⭐ Run the fair comparison between the learned policy and the Nav2 baseline on held-out layouts. Present the metrics in a table and argue, from the evidence, in which deployment conditions you would prefer each controller.
+5. ⭐⭐⭐ Construct a reward function that a well-trained agent can *hack* — that is, achieve high reward while failing the intended task — then demonstrate the hack empirically, diagnose the loophole, and repair the reward so the exploit is no longer profitable. Report the before-and-after behaviour.
+
+## Summary
+
+Reinforcement learning acquires *behaviour* from evaluative, often delayed reward
+rather than from labelled examples, which makes it the natural framework for control
+tasks that resist direct programming. Its structure is the RL loop — an agent observing
+states, taking actions, and receiving rewards — formalized as a Markov decision process
+$\langle \mathcal{S}, \mathcal{A}, P, R, \gamma \rangle$, whose Markov property places
+the burden on the engineer to choose a state that contains everything relevant to the
+decision. The agent learns a policy mapping states to actions, guided by value functions
+that predict long-run return and thereby solve the credit-assignment problem. The
+practical difficulty of RL lies less in the learning algorithm than in designing a
+reward that expresses the true objective and cannot be satisfied by unintended shortcuts
+— reward hacking being the characteristic failure. Because RL demands enormous
+quantities of experience and dangerous early exploration, it is trained in simulation,
+increasingly with massively parallel GPU simulators such as NVIDIA Isaac Sim that make
+both scale and domain randomization practical. Deploying a learned policy demands
+attention to training instability, the exploration–exploitation balance, and safety both
+during and after training, and its transfer to hardware rests on domain randomization,
+system identification, and conservative design — with imitation learning as a bridge
+from the hand-coded controllers of earlier chapters. Whether a learned controller is
+worth its cost is answered, as the project shows, by honest comparison against a
+programmed baseline such as Nav2.
+
+**Key terms:** reinforcement learning, agent, environment, state, action, reward,
+return, discount factor, Markov decision process, Markov property, transition function,
+reward function, policy, value function, action-value function, actor–critic, credit
+assignment, reward shaping, reward hacking, exploration–exploitation, Gymnasium, PPO,
+NVIDIA Isaac Sim, Isaac Lab, massively parallel simulation, domain randomization,
+system identification, imitation learning.

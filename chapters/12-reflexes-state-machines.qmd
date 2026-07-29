@@ -1,0 +1,373 @@
+# From Reflexes to State Machines {#sec-fsm}
+
+::: {.callout-tip title="Learning objectives"}
+By the end of this chapter you will be able to:
+
+- Distinguish reactive from deliberative control and explain the historical debate between the sense–plan–act and subsumption architectures.
+- Judge when simple reactive logic is sufficient and when explicit state is required.
+- Model a robot's behaviour with a finite state machine defined by states, transitions, events, and guards.
+- Compose perception (Part III) and navigation (@sec-nav2) into a single coherent behaviour.
+- Explain why finite state machines become unmanageable as behaviour grows in complexity.
+:::
+
+## Introduction
+
+The preceding parts of this book equipped a robot with the ability to perceive its
+surroundings (Part III) and to move through them safely toward a goal (Part IV). These
+are capabilities, not behaviour. A robot that can detect an object and a robot that can
+navigate to a coordinate still lacks the essential thing that makes it appear
+purposeful: a policy that decides, at each moment, *which* capability to invoke and
+*why*. Supplying that policy is the subject of Part V, and it is where the *think*
+stage of the sense–think–act loop (@sec-what-is-a-robot) finally becomes a decision
+rather than a computation.
+
+This chapter begins with the simplest structured way to organize behaviour. We first
+revisit the long-standing architectural question of how much a robot should deliberate
+before it acts, because the answer shapes every decision-making system that follows.
+We then introduce the finite state machine, a model borrowed from computer science
+that is powerful enough to coordinate perception and navigation into recognizable
+behaviour yet simple enough to implement in an afternoon. Finally, we examine where the
+finite state machine breaks down — the phenomenon of state explosion — which motivates
+the behaviour trees of @sec-bt. The goal is not to present the finite state machine as
+a final answer but as the natural first tool, the one whose limits teach us what a
+better tool must provide.
+
+## Reactive versus deliberative control
+
+Recall from @sec-what-is-a-robot that the sense–think–act paradigm can be organized in
+different ways, and that the earliest robots applied it *serially*: sense the world
+completely, build an internal model, plan an optimal course of action over that model,
+and only then act. This is the **sense–plan–act (SPA)** architecture, and it embodies
+a **deliberative** philosophy of control — the robot reasons explicitly about the
+world before committing to any action.
+
+Deliberation has an obvious appeal. If the robot possesses an accurate model of its
+environment and a correct planner, the plan it produces is, in principle, optimal.
+The difficulty is that both premises fail in practice. Building an accurate model from
+noisy sensors is slow and error-prone, and by the time a plan is computed the world
+may have changed — a person steps into the corridor, a door closes, the target moves.
+Early deliberative robots were notorious for pausing for long intervals between
+movements while they re-planned, and for behaving catastrophically when reality
+diverged from their internal model.
+
+In response, Rodney Brooks proposed in the mid-1980s a radically different
+organization, the **subsumption architecture**, which is the canonical example of
+**reactive** control. A reactive robot maintains little or no internal model of the
+world. Instead it couples sensing directly to action through a set of simple
+behaviours — "avoid obstacles," "wander," "follow a wall" — each a tight loop from
+sensor to actuator. The behaviours run concurrently, and a fixed priority scheme lets
+higher-priority behaviours *subsume* (override) lower ones: obstacle avoidance
+suppresses wandering whenever an obstacle appears. Brooks's provocative slogan, "the
+world is its own best model," captured the core insight — that continuously re-sensing
+the world is often cheaper and more robust than maintaining a model of it.
+
+::: {.callout-note title="Definition"}
+**Reactive control** maps current sensor readings directly to actions with little or
+no internal state or explicit reasoning about the future. **Deliberative control**
+constructs an internal model of the world and reasons over it to plan actions before
+executing them.
+:::
+
+Reactive systems are fast, robust to a changing world, and cheap to compute, but they
+are *myopic*: without memory or a model, they cannot pursue goals that require a
+sequence of steps or reasoning about consequences. A purely reactive robot can avoid
+obstacles indefinitely yet never deliberately reach a distant room. Deliberative
+systems can reach the distant room but may be too slow and brittle to survive the
+journey. Neither extreme is satisfactory, and modern robotics overwhelmingly adopts a
+**hybrid architecture**: a fast reactive layer guarantees safety and handles
+moment-to-moment disturbances, while a slower deliberative layer sets goals and
+sequences larger tasks. Nav2 (@sec-nav2) is exactly such a hybrid — a global planner
+deliberates over a map while a local controller reacts to immediate obstacles — and
+the decision-making structures in this chapter and the next are the machinery that
+sits *above* navigation, choosing which goals to pursue.
+
+::: {.callout-important title="Why this matters"}
+The reactive–deliberative spectrum is not a historical curiosity; it is a design
+decision you make in every robot behaviour you write. Placing too much logic in a slow
+deliberative layer yields a robot that is sluggish and fragile; placing everything in
+a reactive layer yields a robot that is quick but aimless. The state machines and
+behaviour trees in Part V are, above all, tools for *organizing* where each piece of a
+robot's decision-making lives on this spectrum.
+:::
+
+## When simple reactive logic suffices
+
+Before reaching for any formal model of behaviour, it is worth asking whether one is
+needed at all. A surprising number of useful robot behaviours require no explicit state
+whatsoever. If the correct action depends only on the *current* sensor reading, a
+single conditional expression evaluated every cycle is the right and complete
+solution.
+
+Consider a robot required to drive forward while keeping a fixed distance from a wall
+on its right, using a laser range finder. The entire behaviour is a function of the
+present measurement:
+
+```python
+def wall_follow(range_right, target=0.5, k=1.5):
+    """Return (linear, angular) velocity to hold `target` metres from the wall."""
+    error = range_right - target
+    return 0.2, k * error  # steer toward the wall when too far, away when too close
+```
+
+This is reactive control in its purest form, and it is entirely adequate. There is no
+notion of "phase" or "mode"; the robot does the same thing forever, and its behaviour
+emerges from the continuous interaction between the controller and the environment.
+The rule of thumb is direct: **if the robot never needs to remember what it was doing,
+it needs no state.**
+
+State becomes necessary the moment the correct action depends not only on what the
+robot currently senses but on *what has happened before* — that is, on the robot's
+history. A robot that patrols an area until it sees an intruder and then behaves
+differently *cannot* be expressed as a function of the current reading alone, because
+the same sensor image ("no intruder visible") demands different actions depending on
+whether the robot is still patrolling or has already given chase and lost sight of its
+target. The instant behaviour acquires this kind of memory, we need an explicit,
+disciplined way to represent it. That representation is the finite state machine.
+
+## Finite state machines
+
+A **finite state machine** (FSM) models a system as being, at any instant, in exactly
+one of a finite set of *states*, and as moving between states in response to *events*.
+It is one of the oldest and most thoroughly understood models in computer science, and
+it maps naturally onto robot behaviour: each state corresponds to a distinct *mode* of
+operation in which the robot does a well-defined thing, and transitions between modes
+are triggered by what the robot perceives.
+
+::: {.callout-note title="Definition"}
+A **finite state machine** is defined by four elements:
+
+- a finite set of **states**, exactly one of which is active at any time;
+- a set of **events** (typically derived from perception) that the machine responds to;
+- a set of **transitions**, each a rule of the form "if event *e* occurs while in
+  state *s*, move to state *s′*"; and
+- an optional **guard** on each transition — a boolean condition that must also hold
+  for the transition to fire.
+:::
+
+The distinction between an event and a guard is worth making precise, because
+conflating them is a common source of buggy behaviour. An **event** is something that
+*happens* — an object is detected, a goal is reached, a timer expires. A **guard** is a
+condition that must be *true* for a transition to be permitted — the battery is above
+20%, the gripper is empty, the robot is inside the patrol zone. Events trigger the
+evaluation of a transition; guards decide whether that transition is actually allowed.
+In each state the robot also performs an **action** (drive forward, rotate, stop,
+publish a goal), and it is often useful to distinguish actions performed *on entry* to
+a state, *continuously while in* the state, and *on exit* from it.
+
+Consider a small illustrative machine for a robot that must recharge itself. It has
+three states — `PATROL`, `GO_TO_DOCK`, and `CHARGE` — and transitions driven by the
+battery level and the docking sensor:
+
+| From | Event | Guard | To |
+| --- | --- | --- | --- |
+| `PATROL` | battery reading updated | level < 20% | `GO_TO_DOCK` |
+| `GO_TO_DOCK` | navigation goal reached | at dock | `CHARGE` |
+| `CHARGE` | battery reading updated | level > 95% | `PATROL` |
+
+The table *is* the behaviour: it specifies completely how the robot moves among its
+modes. Reading such a table is also how one debugs an FSM, since every possible
+change of mode appears as exactly one row. Note how the guard is essential — the event
+"battery reading updated" fires many times per second, but the transition to
+`GO_TO_DOCK` occurs only on the reading for which the guard `level < 20%` first becomes
+true.
+
+An FSM is implemented in code as an explicit variable holding the current state, read
+and updated inside the perception–action loop. In ROS 2 (rclpy), the natural home for
+this loop is a timer callback, with sensor subscriptions writing the latest readings
+into member variables that the state logic consults:
+
+```python
+from enum import Enum, auto
+
+class State(Enum):
+    PATROL = auto()
+    GO_TO_DOCK = auto()
+    CHARGE = auto()
+
+class BatteryManager(Node):
+    def __init__(self):
+        super().__init__("battery_manager")
+        self.state = State.PATROL
+        self.battery = 100.0
+        self.at_dock = False
+        self.create_subscription(Float32, "battery", self._on_battery, 10)
+        self.create_timer(0.1, self.step)  # 10 Hz decision loop
+
+    def _on_battery(self, msg):
+        self.battery = msg.data
+
+    def step(self):
+        if self.state is State.PATROL:
+            self.patrol()
+            if self.battery < 20.0:                 # event + guard
+                self.transition_to(State.GO_TO_DOCK)
+        elif self.state is State.GO_TO_DOCK:
+            self.drive_to_dock()
+            if self.at_dock:
+                self.transition_to(State.CHARGE)
+        elif self.state is State.CHARGE:
+            self.charge()
+            if self.battery > 95.0:
+                self.transition_to(State.PATROL)
+
+    def transition_to(self, new_state):
+        self.get_logger().info(f"{self.state.name} -> {new_state.name}")
+        self.state = new_state
+```
+
+Two features of this structure are worth internalizing because they recur in every FSM
+you will write. First, the decision logic runs at a fixed rate inside a single loop, so
+the machine re-evaluates its situation continuously — it is reactive at the level of
+each state even though it is deliberative in its overall progression through modes.
+Second, transitions are logged. Because an FSM's misbehaviour is almost always a wrong
+or missing transition, a log of every state change is the single most valuable
+debugging aid you can build, and it costs one line.
+
+## Composing perception and navigation into a behaviour
+
+The reason the FSM is the right first tool for robot behaviour is that its states are a
+natural place to *invoke the capabilities built in earlier chapters*. A state is not
+limited to a trivial action like "drive forward"; a state can delegate to an entire
+subsystem. One state can run the object detector of @sec-object-detection; another can
+hand a goal pose to Nav2 (@sec-nav2) and wait for the navigation action to complete.
+The FSM becomes the conductor that decides which subsystem is in charge at each moment.
+
+This composition is where the earlier warning about the reactive–deliberative spectrum
+becomes concrete. Navigation is a comparatively slow, deliberative activity: sending a
+goal to Nav2 initiates a process that may take many seconds and runs asynchronously
+through a ROS 2 action (@sec-ros2-comms). Perception, by contrast, is fast and
+continuous. An FSM composes the two by treating the *result* of the slow activity as
+an event: the state that issued the navigation goal remains active — the robot is "in
+transit" — until the action reports success or failure, at which point that result
+triggers the transition to the next state.
+
+Concretely, a "go to the detected object" behaviour spans two states. In a `SEARCH`
+state the robot rotates in place while the perception pipeline runs; the *event* of a
+detection, guarded by a confidence threshold, both computes a goal pose from the
+detection and triggers a transition to an `APPROACH` state. The `APPROACH` state, on
+entry, sends that pose to Nav2 and then simply waits, checking each cycle whether the
+navigation action has finished. This is the general pattern for wiring a fast reactive
+capability (detection) to a slow deliberative one (navigation) inside a single FSM:
+perception supplies the events, navigation supplies the actions, and the FSM supplies
+the memory that says which of the two the robot is currently attending to.
+
+::: {.callout-important title="Why this matters"}
+An FSM state that launches an asynchronous action such as navigation must never
+*block* while waiting for the result. Blocking inside the decision loop freezes the
+entire robot, including its ability to react to new obstacles or to abort. The correct
+pattern is to send the goal once on entry to the state and then poll the action's
+status on each cycle, keeping the loop responsive throughout. This single discipline —
+never block the loop — separates robot code that works from robot code that appears to
+hang.
+:::
+
+## The limits of finite state machines
+
+For a handful of states the FSM is close to ideal: it is explicit, readable, and
+easily debugged. Its trouble begins as behaviour grows richer, and the trouble is
+structural rather than incidental. It has a name — **state explosion** — and
+understanding it is the whole reason the next chapter exists.
+
+The first difficulty is the growth of transitions. In the worst case, any state might
+need to transition to any other, so a machine with *n* states can require on the order
+of *n²* transitions. Doubling the number of behaviours far more than doubles the number
+of arrows the designer must specify and reason about. Long before an FSM has many
+states it becomes a dense web that no one can hold in mind.
+
+The second, deeper difficulty is that **cross-cutting concerns force states to
+multiply**. Suppose a working three-state patrol machine must now also return to base
+whenever its battery is low. Low battery can strike in *any* state, so a transition to
+a `RETURN` state must be added from every existing state. Worse, on returning to full
+charge the robot must resume *whatever it was doing before* — which means the single
+`RETURN` state must be split into one variant per interrupted activity, or the machine
+must somehow record and restore its prior state. Each new cross-cutting condition
+(low battery, an emergency stop, an operator override, a lost sensor) interacts
+multiplicatively with the existing states, and the diagram grows explosively.
+
+Hierarchical state machines, in which states can contain nested sub-machines, relieve
+some of this pressure by grouping related states and attaching a shared transition to
+an entire group at once — the low-battery transition can be attached to a super-state
+rather than duplicated across its children. This helps, and it is why hierarchical
+FSMs remain common. But it does not cure the underlying disease: transitions are still
+hard-wired connections between specific states, so behaviours remain entangled and
+individual pieces of logic cannot be lifted out and reused elsewhere without rewiring
+their transitions. What we want instead is a way to build behaviour from *composable,
+reusable* units that can be rearranged without touching a web of explicit transitions.
+That is precisely what behaviour trees provide, and it is the subject of @sec-bt.
+
+## Hands-on project: patrol-and-react robot
+
+This project builds a complete behaviour for the simulated differential-drive robot in
+Gazebo and RViz: the robot patrols a set of waypoints until its camera detects an
+object of interest, then reacts by approaching the object, stopping, and reporting the
+detection, before resuming its patrol. The full package is provided in
+`code/ch12-fsm/`; the description below is the specification you implement and verify.
+
+The behaviour is organized as a four-state finite state machine:
+
+- **`PATROL`** — the robot cycles through a fixed list of waypoints by sending each in
+  turn to Nav2 (@sec-nav2). While in transit it continuously runs the object detector
+  from Part III. *Event:* a detection above the confidence guard transitions to
+  `APPROACH`.
+- **`APPROACH`** — on entry, the robot cancels the current patrol goal and sends Nav2 a
+  new goal pose computed from the detection. *Event:* the navigation action reporting
+  success transitions to `REPORT`; a failure transitions back to `PATROL`.
+- **`REPORT`** — the robot stops, logs the detection with its estimated position, and
+  waits briefly. *Event:* the wait timer expiring transitions to `RESUME`.
+- **`RESUME`** — the robot returns to the patrol waypoint it was travelling to when
+  interrupted. *Event:* arrival transitions to `PATROL`. @fig-fsm-patrol shows this machine.
+
+```{mermaid}
+%%| label: fig-fsm-patrol
+%%| fig-cap: "A finite state machine for a patrol-and-react behaviour."
+%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '18px'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 70, 'rankSpacing': 70, 'diagramPadding': 24, 'padding': 16, 'useMaxWidth': true}}}%%
+flowchart LR
+  START((start)):::start --> PATROL
+  PATROL(["<b>PATROL</b><br/><small>cycle waypoints</small>"]):::patrol -->|"object detected"| APPROACH(["<b>APPROACH</b><br/><small>drive to target</small>"]):::approach
+  APPROACH -->|"target reached"| REPORT(["<b>REPORT</b><br/><small>stop &amp; log</small>"]):::report
+  APPROACH -->|"target lost"| PATROL
+  REPORT -->|"logged"| RESUME(["<b>RESUME</b><br/><small>return to waypoint</small>"]):::resume
+  RESUME -->|"arrived"| PATROL
+  classDef start fill:#37474F,stroke:#37474F,color:#FFFFFF;
+  classDef patrol fill:#E3F2FD,stroke:#1565C0,color:#0D47A1,stroke-width:2px;
+  classDef approach fill:#FFF8E1,stroke:#F9A825,color:#E65100,stroke-width:2px;
+  classDef report fill:#FFE0B2,stroke:#EF6C00,color:#E65100,stroke-width:2px;
+  classDef resume fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20,stroke-width:2px;
+```
+
+Implement the machine as a single rclpy node with a timer-driven decision loop, exactly
+as in the `BatteryManager` sketch above. A camera subscription updates the latest
+detection; the Nav2 action client is used non-blockingly, its status polled each cycle.
+Log every transition. Verify the behaviour by placing an object in the robot's patrol
+path in Gazebo and confirming, in RViz, that the robot diverts to it, reports, and
+resumes. The `RESUME` state is deliberately included so that you experience the
+awkwardness of *remembering the interrupted activity* — the very difficulty that
+motivates @sec-bt.
+
+## Exercises
+
+1. ⭐ Add a new state to the patrol-and-react machine — for example an `INSPECT` state, entered after `APPROACH`, in which the robot slowly circles the detected object once before reporting. Specify its entry action and its transitions before writing any code.
+2. ⭐⭐ The robot can finish approaching an object at the same instant a *new* object is detected. Identify the resulting race between the two triggering events and modify the transition logic so the outcome is well-defined rather than dependent on callback ordering.
+3. ⭐⭐ Add a cross-cutting low-battery behaviour that sends the robot to a charging dock from *any* state and then resumes the interrupted activity. Count how many new states and transitions this single requirement adds, and relate your count to the discussion of state explosion.
+4. ⭐⭐⭐ Identify the specific point at which your extended machine stops being comfortably readable, and argue concretely — in terms of transitions and cross-cutting concerns — why a behaviour tree would express the same behaviour more compactly. Sketch the intended tree informally in preparation for @sec-bt.
+
+## Summary
+
+Robot behaviour lives on a spectrum between reactive control, which maps sensing
+directly to action without memory, and deliberative control, which reasons over an
+internal model before acting. The historical debate between the sense–plan–act and
+subsumption architectures resolved, in practice, into hybrid systems that combine a
+fast reactive layer with a slower deliberative one. When correct action depends only
+on the present sensor reading, reactive logic with no explicit state suffices; the
+moment behaviour must depend on history, state becomes necessary. The finite state
+machine is the simplest disciplined model of stateful behaviour, defined by states,
+events, transitions, and guards, and it composes the perception and navigation
+capabilities of earlier chapters by treating the results of slow deliberative actions
+as events that drive transitions between modes. Finite state machines are excellent at
+small scale but suffer from state explosion — a quadratic growth of transitions and a
+multiplicative growth of states under cross-cutting concerns — which no amount of
+hierarchy fully cures, and which motivates the behaviour trees of the next chapter.
+
+**Key terms:** reactive control, deliberative control, sense–plan–act architecture,
+subsumption architecture, hybrid architecture, finite state machine, state,
+transition, event, guard, hierarchical state machine, state explosion.

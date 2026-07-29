@@ -1,0 +1,398 @@
+# Computer Vision for Robots {#sec-cv}
+
+::: {.callout-tip title="Learning objectives"}
+By the end of this chapter you will be able to:
+
+- Explain how a digital image represents the world as data, and why the choice of colour space matters for perception.
+- Move camera images between ROS 2 and OpenCV using `cv_bridge`, respecting standard image topic conventions.
+- Apply the core image-processing operations — filtering, thresholding, edge detection, contours, and colour segmentation.
+- Explain what camera calibration recovers and why an uncalibrated camera limits geometric perception.
+- Structure perception as a reusable pipeline that turns pixels into a decision the robot can act on.
+:::
+
+## Introduction
+
+A camera is the richest and cheapest sensor a mobile robot can carry. A single frame
+contains information about colour, shape, texture, motion, and — with the right geometry
+— distance. That richness is also the difficulty: unlike an encoder, which reports a
+single number with an obvious meaning, a camera delivers hundreds of thousands of
+numbers whose meaning is entirely implicit. Computer vision is the discipline of
+recovering meaning from those numbers, and it occupies the *perception* portion of the
+*think* stage introduced in @sec-what-is-a-robot.
+
+This chapter treats *classical* computer vision: the deterministic, well-understood
+operations that transform pixels into geometric and semantic facts without any learned
+model. These techniques are fast, transparent, and require no training data, which makes
+them the right first tool for a great many robotics problems — following a line, tracking
+a coloured target, detecting an obstacle boundary. They also establish the vocabulary and
+the pipeline structure that the learned methods of @sec-object-detection build upon. We
+work throughout with the camera mounted on our simulated differential-drive robot,
+processing its images inside a ROS 2 node.
+
+## Images as data
+
+A digital image is a rectangular grid of *pixels*. Each pixel stores one or more
+numbers describing the light measured at that location. A grayscale image stores a
+single intensity value per pixel, conventionally an 8-bit unsigned integer in the range
+$[0, 255]$, where 0 is black and 255 is white. A colour image stores several such values
+per pixel, one per *channel*.
+
+The image as a whole is therefore a three-dimensional array of shape
+`(height, width, channels)`. For a 640×480 colour image this is $640 \times 480 \times 3
+= 921{,}600$ numbers per frame, arriving perhaps thirty times a second. Two consequences
+follow immediately and shape everything in this chapter. First, vision is
+computationally demanding, so efficient array operations matter. Second, the raw numbers
+are a very indirect encoding of anything a robot cares about; extracting the fact "there
+is a red ball ahead" requires deliberate processing.
+
+### Channels and colour spaces
+
+The channels of a colour image acquire meaning only through a *colour space* — a
+convention that assigns physical or perceptual significance to each number. Two colour
+spaces dominate robotics.
+
+The **RGB** space (in OpenCV, stored in **BGR** byte order for historical reasons)
+represents each pixel by the intensities of red, green, and blue light. RGB is how
+cameras capture and screens display images, so it is the native format of image data.
+Its weakness is that the three channels are strongly coupled to *brightness*: as a
+surface moves into shadow, all three of its RGB values fall together. The colour of an
+object and the illumination on it are entangled in every channel, which makes RGB a poor
+space in which to ask "what colour is this object?"
+
+The **HSV** space separates that entanglement. It represents each pixel by *hue* (the
+dominant wavelength — what we ordinarily mean by "colour", as an angle from 0 to 179 in
+OpenCV's 8-bit encoding), *saturation* (the colourfulness or purity), and *value* (the
+brightness). Because hue is largely independent of brightness, a coloured object retains
+roughly the same hue whether it is in sunlight or shadow, even though its RGB values
+change dramatically.
+
+::: {.callout-note title="Definition"}
+A **colour space** is a coordinate system for describing colours. Converting between colour
+spaces, such as from RGB to HSV, is a fixed per-pixel transformation that changes the
+representation of the image without adding or discarding information.
+:::
+
+::: {.callout-tip title="Why this matters"}
+Almost every classical colour-based detector in robotics operates in HSV rather than RGB.
+Segmenting an object by a range of hue and saturation tolerates the lighting variation
+that would defeat the same threshold expressed in RGB. When a colour detector "works in
+the lab but fails by the window," the cause is very often a threshold written in RGB
+that should have been written in HSV.
+:::
+
+## OpenCV in ROS 2
+
+**OpenCV** is the standard open-source library for classical computer vision. It
+represents images as NumPy arrays in Python, so the pixel arrays described above are
+manipulated with ordinary array operations and OpenCV's optimized functions.
+
+ROS 2, however, transports images in its own message type, `sensor_msgs/msg/Image`,
+which packs the pixel bytes together with metadata: width, height, the encoding
+(`bgr8`, `mono8`, `rgb8`, and so on), and a header carrying a timestamp and the name of
+the coordinate frame in which the image was captured. The bridge between the ROS 2
+message and the OpenCV array is the **`cv_bridge`** library.
+
+::: {.callout-note title="Definition"}
+**`cv_bridge`** is a ROS 2 library that converts between `sensor_msgs/msg/Image`
+messages and OpenCV image arrays, handling the encoding and memory layout so that
+perception code can work in native OpenCV form.
+:::
+
+By convention, camera drivers and simulators publish images on a topic named
+`image_raw` within a camera namespace (for example `/camera/image_raw`), alongside a
+`camera_info` topic carrying the calibration parameters discussed later. A perception
+node subscribes to the image topic, converts each message to an OpenCV array, processes
+it, and publishes its results.
+
+The following node is the minimal skeleton every perception node in this book extends. It
+subscribes to an image topic, converts the message, and calls a processing function.
+
+```python
+import rclpy
+from rclpy.node import Node
+from sensor_msgs.msg import Image
+from cv_bridge import CvBridge
+import cv2
+
+
+class VisionNode(Node):
+    def __init__(self):
+        super().__init__("vision_node")
+        self.bridge = CvBridge()
+        self.sub = self.create_subscription(
+            Image, "/camera/image_raw", self.on_image, 10
+        )
+
+    def on_image(self, msg: Image):
+        # Convert the ROS 2 image into an OpenCV BGR array.
+        frame = self.bridge.imgmsg_to_cv2(msg, desired_encoding="bgr8")
+        self.process(frame)
+
+    def process(self, frame):
+        # Overridden by concrete perception nodes.
+        pass
+
+
+def main():
+    rclpy.init()
+    rclpy.spin(VisionNode())
+    rclpy.shutdown()
+```
+
+Publishing a processed image back onto a topic — invaluable for debugging, since it can
+be viewed live in RViz or `rqt_image_view` — reverses the conversion with
+`self.bridge.cv2_to_imgmsg(result, encoding="bgr8")`.
+
+## Core operations
+
+Classical perception is built by composing a small set of operations. Each takes an
+image and produces either a transformed image or a compact geometric description. We
+introduce them in the order they typically appear in a pipeline.
+
+### Filtering
+
+Raw camera images contain *noise* — small random variations in pixel value from sensor
+and lighting effects — that disrupts later operations. **Filtering** (or *smoothing*)
+suppresses noise by replacing each pixel with a weighted combination of its neighbours. A
+**Gaussian blur** weights nearby pixels by a Gaussian centred on the pixel, which
+removes high-frequency noise while preserving broad structure:
+
+```python
+blurred = cv2.GaussianBlur(frame, (5, 5), 0)
+```
+
+The trade-off is intrinsic: stronger smoothing removes more noise but also blurs genuine
+detail, such as edges. The kernel size — here $5 \times 5$ — sets that balance.
+
+### Thresholding
+
+**Thresholding** converts a grayscale image into a **binary** image (each pixel either 0
+or 255) by comparing every pixel to a cutoff. It is the simplest form of segmentation:
+separating pixels of interest ("foreground") from the rest ("background").
+
+```python
+gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+_, binary = cv2.threshold(gray, 127, 255, cv2.THRESH_BINARY)
+```
+
+A single global cutoff fails when lighting varies across the image, a common situation
+for a moving robot. *Adaptive* thresholding, which computes a local cutoff for each
+region, and Otsu's method, which chooses the cutoff automatically from the image's
+intensity histogram, address this and are preferred in practice.
+
+### Colour segmentation
+
+For coloured targets, thresholding is generalized to a *range* in HSV space. The
+operation keeps only pixels whose hue, saturation, and value all fall within specified
+bounds, producing a binary **mask** of the target colour.
+
+```python
+hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+lower = (35, 80, 80)     # lower (H, S, V) bound for green
+upper = (85, 255, 255)   # upper bound
+mask = cv2.inRange(hsv, lower, upper)
+```
+
+This four-line operation is the workhorse of classical robot vision and the core of this
+chapter's project. Choosing the bounds is the entire design problem: too narrow and the
+target is lost under lighting change; too wide and unrelated objects leak into the mask.
+
+### Edge detection
+
+An **edge** is a location of rapid change in image intensity, which usually corresponds
+to a meaningful boundary — the outline of an object, the edge of a floor. The **Canny
+edge detector** is the standard algorithm; it locates strong intensity gradients and
+links them into thin, connected edges.
+
+```python
+edges = cv2.Canny(gray, threshold1=50, threshold2=150)
+```
+
+Edges reduce a dense image to a sparse sketch of its boundaries, a far more compact input
+for shape analysis.
+
+### Contours
+
+A **contour** is a curve joining continuous points along the boundary of a connected
+region in a binary image. Contour extraction converts a mask or an edge image into a list
+of closed shapes, each described by its boundary points. From a contour one computes
+geometric properties directly usable by robot behaviour: area, centroid, bounding box, and
+shape.
+
+```python
+contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+if contours:
+    largest = max(contours, key=cv2.contourArea)
+    M = cv2.moments(largest)
+    cx = int(M["m10"] / M["m00"])   # centroid x, in pixels
+    cy = int(M["m01"] / M["m00"])   # centroid y, in pixels
+```
+
+The centroid $(c_x, c_y)$ of the largest coloured region is exactly the quantity the line
+and colour followers use to steer: a compact, actionable fact distilled from nearly a
+million raw numbers.
+
+| Operation | Input | Output | Typical role |
+| --- | --- | --- | --- |
+| Filtering | Image | Smoothed image | Suppress noise before analysis |
+| Thresholding | Grayscale image | Binary image | Foreground/background split |
+| Colour segmentation | HSV image | Binary mask | Isolate a coloured target |
+| Edge detection | Grayscale image | Edge image | Find boundaries |
+| Contours | Binary image | List of shapes | Extract geometry (centroid, area) |
+
+## Camera calibration
+
+Everything above treats the image as an abstract grid of pixels. The moment a robot must
+reason about *where* something is in the physical world — its direction, its size, its
+distance — the geometry of the camera itself becomes essential, and that geometry must be
+measured. This measurement is **camera calibration**.
+
+A camera projects the three-dimensional world onto a two-dimensional image through a lens
+and sensor. The idealized version of this projection is the **pinhole model**, governed
+by the *intrinsic parameters*: the focal lengths $f_x$ and $f_y$ (in pixels) and the
+*principal point* $(c_x, c_y)$, the pixel where the optical axis meets the sensor. These
+are collected in the **intrinsic matrix**
+
+$$
+K = \begin{bmatrix} f_x & 0 & c_x \\ 0 & f_y & c_y \\ 0 & 0 & 1 \end{bmatrix}.
+$$
+
+A point $(X, Y, Z)$ in the camera's frame projects to pixel coordinates $(u, v)$ by
+
+$$
+\begin{bmatrix} u \\ v \\ 1 \end{bmatrix} \sim
+K \begin{bmatrix} X / Z \\ Y / Z \\ 1 \end{bmatrix}.
+$$
+
+Real lenses depart from the pinhole ideal, most visibly through **distortion** — the
+bending of straight lines toward or away from the image centre, especially with
+wide-angle lenses. Distortion is described by a small set of coefficients that a
+calibration procedure also recovers, allowing the image to be *undistorted* so that
+straight lines in the world appear straight in the image.
+
+::: {.callout-note title="Definition"}
+**Camera calibration** is the procedure of estimating a camera's intrinsic parameters
+and distortion coefficients, typically by capturing many views of a known pattern such as
+a checkerboard and solving for the parameters that best explain the observed projections.
+:::
+
+::: {.callout-important title="Why geometric perception requires calibration"}
+Without $K$, a pixel gives only a *direction* through an unknown scale, and even that
+direction is corrupted by distortion. With $K$, a pixel corresponds to a precise ray from
+the camera centre, and the apparent size of a known object constrains its distance.
+Calibration is therefore the prerequisite for every geometric claim a camera makes — it
+is what turns a picture into a measurement. The 3D localization of detections in
+@sec-object-detection and the visual components of SLAM in @sec-slam both depend on it.
+:::
+
+In ROS 2 the calibration parameters travel on the `camera_info` topic alongside the
+image, and standard tools (`camera_calibration`) produce them from a checkerboard. In
+simulation the parameters are known exactly from the camera model, which makes the
+simulator an ideal place to study the effect of calibration in isolation, as this
+chapter's third exercise does.
+
+## The perception pipeline pattern
+
+The operations above are rarely used alone. They are composed into a **perception
+pipeline** — a fixed sequence of stages that a robot runs on every frame. Recognizing
+this pattern is more valuable than memorizing any single operation, because it recurs
+unchanged, from the colour follower here to the neural detectors of the next chapter.
+@fig-perception-pipeline shows this flow.
+
+```{mermaid}
+%%| label: fig-perception-pipeline
+%%| fig-cap: "The perception pipeline transforms a raw camera image into a result the robot can act upon."
+%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '15px'}, 'flowchart': {'curve': 'linear', 'nodeSpacing': 32, 'rankSpacing': 42, 'diagramPadding': 8, 'padding': 10, 'useMaxWidth': true}}}%%
+flowchart LR
+  C["Camera<br/>image"]:::sense --> P["Preprocess"]:::think
+  P --> D["Detect"]:::think
+  D --> R["Publish<br/>result"]:::decide
+  R --> B["Robot<br/>behaviour"]:::act
+  classDef sense fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20,stroke-width:2px;
+  classDef think fill:#E3F2FD,stroke:#1565C0,color:#0D47A1,stroke-width:2px;
+  classDef decide fill:#FFF8E1,stroke:#F9A825,color:#E65100,stroke-width:2px;
+  classDef act fill:#FFE0B2,stroke:#EF6C00,color:#E65100,stroke-width:2px;
+```
+
+1. **Sense.** Acquire a frame from the camera topic and convert it to an OpenCV array.
+2. **Preprocess.** Condition the image for analysis: convert colour space, smooth to
+   suppress noise, and if calibrated, undistort.
+3. **Detect.** Apply the operation that extracts the quantity of interest — a colour mask
+   and its largest contour, an edge map, a set of features.
+4. **Publish.** Emit the result as a ROS 2 message in physically meaningful terms — a
+   target's pixel or angular offset, a detected boundary — decoupled from the raw image.
+5. **Behaviour.** A downstream node consumes the published result and issues commands,
+   closing the sense–think–act loop.
+
+The value of this decomposition is *separation of concerns*. The perception node knows
+nothing about steering; the behaviour node knows nothing about pixels. Each can be
+developed, tested, and replaced independently — the reactive behaviours of @sec-fsm plug
+directly into the output of a pipeline built this way.
+
+## Hands-on project: colour/line follower
+
+The objective is to make the simulated differential-drive robot follow a target using
+only its camera, implemented as a two-node perception pipeline. Companion code and launch
+files are in `code/ch07-cv/`.
+
+**Perception node.** Subscribe to `/camera/image_raw`. On each frame, convert to HSV,
+build a colour mask with `cv2.inRange`, extract the largest contour, and compute its
+centroid. Publish the *horizontal error* — the signed offset of the centroid from the
+image centre, normalized to $[-1, 1]$ — on a topic such as `/target/x_error`. Publish a
+debug image with the contour and centroid drawn, for inspection in RViz. If no contour is
+found, publish a sentinel value indicating "target lost."
+
+```python
+def process(self, frame):
+    hsv = cv2.cvtColor(cv2.GaussianBlur(frame, (5, 5), 0), cv2.COLOR_BGR2HSV)
+    mask = cv2.inRange(hsv, self.lower, self.upper)
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    msg = Float32()
+    if contours:
+        largest = max(contours, key=cv2.contourArea)
+        M = cv2.moments(largest)
+        if M["m00"] > 0:
+            cx = M["m10"] / M["m00"]
+            width = frame.shape[1]
+            msg.data = float((cx - width / 2) / (width / 2))  # error in [-1, 1]
+    else:
+        msg.data = 2.0  # sentinel: target lost
+    self.error_pub.publish(msg)
+```
+
+**Behaviour node.** Subscribe to `/target/x_error` and publish velocity commands on
+`/cmd_vel` as a `geometry_msgs/msg/Twist`. Drive forward at a constant modest speed while
+steering to reduce the error: a proportional controller, angular velocity
+$\omega = -k\,e$, suffices, where $e$ is the horizontal error and $k$ a gain. On the "lost"
+sentinel, stop or rotate to search. Tuning $k$ to keep the target centred without
+oscillation is the crux of the exercise.
+
+The *line follower* is the same pipeline with two adjustments: crop to the lower portion
+of the frame, where the line nearest the robot appears, and threshold for the line's
+colour. The centroid of the line pixels gives the same horizontal error, and the identical
+behaviour node steers along it.
+
+## Exercises
+
+1. ⭐ Tune an HSV colour detector for a target of your choice in the simulator. Report the lower and upper bounds you selected and explain how you arrived at each, particularly the hue and saturation limits.
+2. ⭐⭐ Make the detector robust to changing light. Vary the simulated illumination and adjust the pipeline — for example by relaxing the value bounds or adding a morphological opening to remove speckle — so that the target is tracked reliably across the range. Explain why HSV bounds tolerate this variation better than RGB bounds would.
+3. ⭐⭐⭐ Calibrate a simulated camera and measure the improvement. Introduce lens distortion in the camera model, calibrate to recover the intrinsics and distortion coefficients, and undistort the feed. Quantify the effect by measuring how straight a known straight edge appears before and after undistortion, and discuss which perception tasks the correction most affects.
+
+## Summary
+
+A digital image is a grid of pixels encoding light as numbers whose meaning is implicit
+and must be recovered by processing. The choice of colour space is central: HSV separates
+colour from brightness and so underlies almost all classical colour detection, whereas RGB
+entangles the two. In ROS 2, images travel as `sensor_msgs/msg/Image` and cross into
+OpenCV through `cv_bridge`, following the `image_raw` and `camera_info` topic
+conventions. A small set of composable operations — filtering, thresholding, colour
+segmentation, edge detection, and contour extraction — distills the image into compact
+geometric facts such as a target's centroid. Camera calibration recovers the intrinsic
+and distortion parameters that convert pixels into physical directions and distances, and
+is the prerequisite for any geometric perception. Assembling these pieces into the
+sense–preprocess–detect–publish–behaviour pipeline yields a modular perception system, of
+which the colour and line followers are the first concrete instances.
+
+**Key terms:** pixel, channel, colour space, RGB/BGR, HSV, OpenCV, cv_bridge, filtering,
+thresholding, colour segmentation, mask, edge detection, contour, centroid, camera
+calibration, intrinsic matrix, distortion, perception pipeline.

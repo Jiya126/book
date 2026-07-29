@@ -1,0 +1,497 @@
+# Localization and Mapping (SLAM) {#sec-slam}
+
+::: {.callout-tip title="Learning objectives"}
+By the end of this chapter you will be able to:
+
+- State the localization problem precisely and explain why it is fundamentally probabilistic.
+- Describe the occupancy grid map and interpret the values a robot stores in it.
+- Explain the chicken-and-egg intuition of SLAM and how a single estimation procedure resolves it.
+- Distinguish the front-end and back-end of a modern SLAM system and explain the role of loop closure.
+- Build and save a map of a simulated environment with `slam_toolbox`.
+- Localize a robot within a known map using AMCL, and explain the Monte Carlo localization idea that underlies it.
+:::
+
+## Introduction
+
+A mobile robot cannot act purposefully in a space it does not understand. Every task
+treated in the remainder of this book — navigating to a goal (@sec-nav2), patrolling a
+building, retrieving an object — presupposes that the robot can answer two questions:
+*what does the world around me look like?* and *where am I within it?* This chapter is
+concerned with those two questions and, crucially, with the fact that they are
+entangled: a robot usually cannot answer one without the other.
+
+The chapter builds directly on the state-estimation material of @sec-fusion. There we
+established that sensor measurements are noisy and that the disciplined response is to
+maintain a *belief* — a probability distribution over the quantity of interest — and to
+update it as prediction and measurement arrive. Localization applies exactly that
+machinery to the robot's pose, and mapping extends it to the environment. The
+probabilistic vocabulary introduced in @sec-math and @sec-fusion — prior, likelihood,
+posterior, and the predict–correct loop — is used throughout, so a reader who is unsure
+of those terms should revisit them before proceeding.
+
+We develop the ideas in the order in which they build on one another: first localization
+against a *known* map, then the representation of maps themselves, then Simultaneous
+Localization and Mapping (SLAM), which drops the assumption that a map is given. We then
+turn to practice, running the `slam_toolbox` package to build a map of a simulated world,
+saving that map to disk, and finally localizing within it using AMCL. The running example
+remains the simulated wheeled differential-drive robot in Gazebo and RViz introduced in
+earlier chapters.
+
+## The localization problem
+
+Suppose, for the moment, that the robot has been handed an accurate map of its
+environment. It still does not know where it is on that map. Its wheel encoders report
+how far each wheel has turned, but as established in @sec-fusion, integrating those
+readings to estimate position — *dead reckoning* — accumulates error without bound: a
+small systematic bias in wheel radius, or a wheel slipping on a smooth floor, drifts the
+estimate further from the truth with every metre travelled. The robot needs to correct
+this drift by comparing what it *senses* against what the map says it *should* sense from
+a given location.
+
+::: {.callout-note title="Definition"}
+**Localization** is the problem of estimating a robot's pose — its position and
+orientation — within a known map, using a stream of noisy sensor measurements and
+control inputs.
+:::
+
+For a wheeled robot moving on a flat floor, the pose is the three-element vector
+$x_t = (x, y, \theta)$: planar coordinates and heading. The difficulty is that no
+sensor measures $x_t$ directly. A laser range finder measures distances to nearby
+surfaces; the robot must infer its pose from the *consistency* between those distances
+and the map. A pose is plausible to the extent that the surfaces it predicts match the
+surfaces actually observed.
+
+Because both motion and measurement are uncertain, localization is properly framed not as
+computing a single pose but as maintaining a probability distribution over all possible
+poses — the **belief** $bel(x_t)$. This belief is refined recursively by the same
+two-step cycle seen in @sec-fusion. In the **prediction** step, the robot uses its control
+input $u_t$ (the commanded or measured motion) to shift the belief forward through a
+motion model, which also spreads it out to reflect the uncertainty motion introduces. In
+the **correction** step, the robot uses the latest measurement $z_t$ to sharpen the
+belief, favouring poses that explain the measurement well. Formally, this is the Bayes
+filter:
+
+$$
+bel(x_t) = \eta \; \underbrace{p(z_t \mid x_t, m)}_{\text{measurement model}} \int \underbrace{p(x_t \mid u_t, x_{t-1})}_{\text{motion model}} \, bel(x_{t-1}) \, dx_{t-1},
+$$
+
+where $m$ is the map and $\eta$ is a normalizing constant that rescales the result
+into a valid probability distribution. The integral is the prediction step; multiplication
+by the measurement model is the correction step. Every localization algorithm in this
+chapter is an approximation to this single equation — they differ only in how they
+represent $bel(x_t)$ and how they carry out the integral.
+
+A further distinction shapes which algorithm is appropriate. In **position tracking**, the
+robot's initial pose is roughly known and the task is to keep the estimate accurate as the
+robot moves; the belief stays concentrated and can be represented compactly. In **global
+localization**, the robot is switched on somewhere in the map with no idea where — the
+belief may initially be spread across the entire space — and it must recover its pose from
+scratch. The hardest variant is the **kidnapped-robot problem**, in which a well-localized
+robot is abruptly moved without being told; a robust localizer must notice that its
+measurements have stopped agreeing with its confident belief and re-globalize. These cases
+recur in the exercises because they expose the assumptions a localization method makes.
+
+## Map representations
+
+Localization presumed a map, but what *is* a map, concretely, to a robot? A map must be
+compact enough to store and query efficiently, yet detailed enough to support both the
+measurement model above and the collision-free planning of @sec-nav2. Several
+representations exist — feature maps that store the coordinates of distinct landmarks,
+topological maps that record places and their connectivity — but the workhorse for
+indoor wheeled robots, and the representation used throughout this book, is the
+**occupancy grid map**.
+
+::: {.callout-note title="Definition"}
+An **occupancy grid map** discretizes the environment into a regular grid of cells and
+stores, for each cell, the probability that the cell is occupied by an obstacle.
+:::
+
+The environment is tiled into square cells of fixed side length — the map's *resolution*,
+commonly 0.05 m per cell for indoor work. Each cell holds an estimate of whether the space
+it covers is free (traversable) or occupied (blocked). In the ROS 2 representation, the map
+is published as an `OccupancyGrid` message whose cell values follow a simple convention.
+
+| Cell value | Meaning |
+| :---: | --- |
+| `0` | Free space; the robot may occupy it |
+| `100` | Occupied; an obstacle is present |
+| `1`–`99` | Intermediate probability of occupancy |
+| `-1` | Unknown; never observed |
+
+The choice of resolution is a genuine engineering trade-off. Finer cells capture thin
+obstacles and narrow gaps but multiply memory use quadratically and slow every operation
+that scans the grid; coarser cells are cheap but may merge a doorway into a wall. The map
+also carries metadata — its resolution and the world coordinates of its origin — so that a
+cell index can be converted to a metric position and back.
+
+Occupancy is treated probabilistically because each observation is itself uncertain. As
+the robot revisits a cell, evidence accumulates. Rather than store the raw probability, most
+mapping systems store the **log-odds** of occupancy,
+
+$$
+l = \log \frac{p(\text{occupied})}{1 - p(\text{occupied})},
+$$
+
+and update it additively as each new measurement arrives: a beam that passes through a cell
+lowers its log-odds toward "free", while a beam that terminates in a cell raises it toward
+"occupied". Log-odds is preferred because additive updates are numerically stable and
+because the values 0 ($p = 0.5$, maximal uncertainty) and $\pm\infty$ (certainty)
+behave gracefully. This is the same accumulation-of-evidence idea seen in filtering, now
+applied independently to every cell of the environment.
+
+## The chicken-and-egg problem of SLAM
+
+The two preceding sections each assumed away the other's problem. Localization assumed a
+map was given; mapping, as usually presented, assumes the robot's poses are known so that
+each measurement can be placed correctly in the grid. In a genuinely new environment,
+*neither* assumption holds. The robot has no map, and without a map it cannot correct its
+drifting pose estimate. Yet it cannot build an accurate map, because placing measurements
+into the grid requires knowing the pose from which each was taken. This is the defining
+circularity of the problem.
+
+::: {.callout-important title="The chicken-and-egg intuition"}
+To build a map you must know where you are; to know where you are you must have a map.
+SLAM confronts both unknowns at once. Rather than solving one problem and then the other,
+it estimates the robot's trajectory *and* the map jointly, letting each partial answer
+improve the other as data accumulates.
+:::
+
+Framed probabilistically, SLAM seeks the joint posterior over the entire trajectory
+$x_{1:t}$ and the map $m$, given all measurements and controls:
+
+$$
+p(x_{1:t}, m \mid z_{1:t}, u_{1:t}).
+$$
+
+The insight that makes this tractable is that the two unknowns are *correlated*, not
+independent. When the robot observes a distinctive arrangement of walls, that observation
+constrains both where the robot is and where the walls are. Every new measurement is a
+constraint linking a pose to a piece of the map, and the estimation problem is to find the
+trajectory and map that best satisfy all constraints simultaneously. Early SLAM systems
+carried these correlations in a single large covariance matrix (an extended Kalman filter
+over the robot pose and every landmark); modern systems, discussed next, represent them as
+a graph, which scales far better. @fig-slam-loop shows this coupling.
+
+```{mermaid}
+%%| label: fig-slam-loop
+%%| fig-cap: "SLAM estimates the robot pose and the map together, refining both as new sensor data arrives."
+%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '18px'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 60, 'rankSpacing': 85, 'diagramPadding': 26, 'padding': 16, 'useMaxWidth': true}}}%%
+flowchart LR
+  M["Motion /<br/>odometry"]:::sense --> PR["Predict pose<br/><small>motion model</small>"]:::think
+  Z["Sensor scan"]:::sense --> UP["Update<br/><small>scan matching</small>"]:::decide
+  PR -->|"predicted pose"| UP
+  UP --> POSE["Pose estimate"]:::act
+  UP --> MAP["Map"]:::act
+  POSE -.->|"recursion"| PR
+  classDef sense fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20,stroke-width:2px;
+  classDef think fill:#E3F2FD,stroke:#1565C0,color:#0D47A1,stroke-width:2px;
+  classDef decide fill:#FFF8E1,stroke:#F9A825,color:#E65100,stroke-width:2px;
+  classDef act fill:#FFE0B2,stroke:#EF6C00,color:#E65100,stroke-width:2px;
+```
+
+## Front-end, back-end, and loop closure
+
+A contemporary SLAM system is conventionally divided into two cooperating parts, and
+understanding the division clarifies both how these systems work and how they fail.
+
+The **front-end** processes raw sensor data into constraints. Its central operation is
+*scan matching*: given two laser scans, it estimates the rigid motion that best aligns
+them, thereby producing a relative-pose constraint between two robot poses. The front-end
+also proposes which scans should be compared — successive scans, to track incremental
+motion, and, more consequentially, non-successive scans that may correspond to the same
+physical place. It is the front-end that must contend with the ambiguity of the real
+world, where two corridors may look identical.
+
+The **back-end** takes the constraints the front-end produces and computes the trajectory
+and map that best satisfy them. In the graph formulation — **graph-based SLAM** — each robot
+pose is a node and each constraint is an edge that says, in effect, "pose $i$ and pose
+$j$ were related by this measured transform, with this much uncertainty." Because
+measurements are noisy, the constraints are mutually inconsistent, and the back-end solves
+a nonlinear least-squares problem that finds the configuration of nodes minimizing the total
+disagreement across all edges. This process is called *graph optimization* or *pose-graph
+optimization*.
+
+The step that separates a good map from a distorted one is **loop closure**. As the robot
+explores, its pose estimate drifts, so the map it lays down gradually warps. When the robot
+returns to a previously visited place, the front-end can — if it recognizes the place —
+add a constraint linking the current pose to the much earlier one. This single edge closes
+a loop in the graph and injects a powerful correction: the back-end redistributes the
+accumulated drift around the whole loop, snapping the warped map back into consistency.
+
+::: {.callout-note title="Why this matters"}
+Loop closure is what allows SLAM to build a globally consistent map of a large space rather
+than a locally reasonable but globally distorted one. It also introduces the system's most
+dangerous failure mode: a *false* loop closure, in which the front-end mistakes one place
+for another and adds a constraint that is simply wrong. Because the back-end trusts its
+constraints, a single false closure can corrupt the entire map. Robust SLAM therefore
+spends much of its effort deciding which loop closures to believe.
+:::
+
+## SLAM in ROS 2 with `slam_toolbox`
+
+In ROS 2, the standard package for 2D laser-based SLAM is `slam_toolbox`. It implements
+graph-based SLAM with efficient scan matching and loop closure, integrates cleanly with the
+navigation stack of @sec-nav2, and runs comfortably on a laptop. It is the tool used for the
+rest of this chapter.
+
+`slam_toolbox` consumes two inputs that earlier chapters have already prepared. The first is
+a stream of laser scans on the `/scan` topic, published by the simulated range finder. The
+second is the transform tree connecting the robot's frames — specifically the
+`odom` → `base_link` transform from wheel odometry, which supplies the motion estimate that
+scan matching refines. Its principal output is the occupancy grid on the `/map` topic,
+together with the `map` → `odom` transform that expresses the correction SLAM has computed
+relative to raw odometry. This layering of transforms is deliberate: odometry provides a
+smooth but drifting estimate, and SLAM (or, later, localization) supplies the slowly varying
+correction that anchors it to the map.
+
+To begin, launch the simulated world and the robot as in earlier chapters, then start
+`slam_toolbox` in its online asynchronous mode. "Online" means it maps in real time as data
+arrives; "asynchronous" means it processes the most recent scan rather than blocking on every
+one, keeping it responsive.
+
+```bash
+# Terminal 1: simulation (from Chapter 6)
+ros2 launch ch06_sim_robot world.launch.py
+
+# Terminal 2: SLAM, using simulation time
+ros2 launch slam_toolbox online_async_launch.py use_sim_time:=true
+```
+
+The `use_sim_time:=true` argument is essential in simulation: it directs every node to take
+its clock from the simulator's `/clock` topic rather than the wall clock, so that timestamps
+on scans and transforms agree. A mismatch here is the single most common cause of a SLAM
+session that silently produces nothing, because scans and transforms fail to line up in time.
+
+With SLAM running, open RViz and add a *Map* display subscribed to `/map`. Then drive the
+robot slowly through the environment using keyboard teleoperation:
+
+```bash
+ros2 run teleop_twist_keyboard teleop_twist_keyboard
+```
+
+As the robot moves, the occupancy grid fills in: cells swept by the laser become free space,
+cells where beams terminate become walls, and unobserved cells remain grey (unknown). Two
+practices markedly improve the result. First, drive slowly and turn gently; fast rotation is
+the enemy of scan matching, because the robot's heading changes substantially between scans.
+Second, deliberately close loops — return to where you started and retrace a portion of the
+route — so that `slam_toolbox` can recognize revisited places and correct accumulated drift.
+The visible "snap" of the map into alignment when a loop closes is loop closure at work.
+
+## Saving and loading maps
+
+Once the map is satisfactory, it must be persisted so that it can be reused for localization
+and navigation without rebuilding it each session. There are two distinct things one might
+save, and confusing them causes frustration.
+
+The first is a **serialized pose graph** — the full internal state of `slam_toolbox`,
+including every node and constraint. Saving this allows a later session to *resume* mapping,
+continuing to refine and extend the map. `slam_toolbox` exposes this through a service (and a
+convenient RViz panel):
+
+```bash
+ros2 service call /slam_toolbox/serialize_map \
+  slam_toolbox/srv/SerializePoseGraph "{filename: '/home/user/maps/my_world'}"
+```
+
+The second, and the one needed for navigation, is a **static occupancy grid** exported for the
+map server. This is produced by `nav2_map_server`'s saver, which subscribes to `/map` and writes
+two files: a `.pgm` image in which pixel intensity encodes occupancy, and a `.yaml` file recording
+the metadata needed to place that image in the world.
+
+```bash
+ros2 run nav2_map_server map_saver_cli -f ~/maps/my_world
+```
+
+The resulting `my_world.yaml` is short and worth reading, because it makes the map's coordinate
+conventions explicit:
+
+```yaml
+image: my_world.pgm
+resolution: 0.050000          # metres per pixel
+origin: [-10.0, -10.0, 0.0]   # world coordinates of the image's lower-left corner
+negate: 0
+occupied_thresh: 0.65         # pixels above this fraction are treated as occupied
+free_thresh: 0.25             # pixels below this fraction are treated as free
+```
+
+The `resolution` and `origin` are what let any node convert between a pixel in the image and a
+metric location in the world; the two thresholds define how the greyscale image is quantized back
+into free, occupied, and unknown. With these two files on disk, the mapping phase is complete and
+the map can be served to a localizer.
+
+## Localization with AMCL
+
+With a saved map in hand, the robot returns to the localization problem of the opening section:
+given this map and a stream of scans, where is the robot? In ROS 2, the standard answer is
+**AMCL** — Adaptive Monte Carlo Localization — provided by the `nav2_amcl` package. Understanding
+its name is understanding the algorithm.
+
+*Monte Carlo* localization represents the belief $bel(x_t)$ not with an equation but with a
+**set of particles**, each particle being one hypothesis about the robot's pose. A cloud of a few
+thousand such particles approximates the probability distribution: where poses are likely, particles
+are dense; where poses are implausible, particles are sparse. This is a **particle filter**, the
+same family of methods anticipated at the end of @sec-fusion, and it implements the Bayes filter by
+operating on the particle set directly.
+
+Each cycle carries the particle cloud through the familiar predict–correct loop:
+
+1. **Predict.** Every particle is moved according to the robot's odometry, with a random
+   perturbation drawn from the motion model. The cloud shifts with the robot and spreads out
+   slightly, reflecting the uncertainty that motion adds.
+2. **Weight.** For each particle, the filter asks how well the actual laser scan would be explained
+   if the robot were truly at that particle's pose, by comparing the scan against the map. Particles
+   whose predicted view matches the observation receive high weight; those that would see walls where
+   the robot sees open space receive low weight.
+3. **Resample.** A new particle set is drawn from the old one in proportion to weight. High-weight
+   particles are duplicated; low-weight particles die out. Over successive cycles the cloud migrates
+   toward and concentrates on the true pose.
+
+The intuition is worth stating plainly: the robot maintains many guesses at once, repeatedly tests
+each guess against what it actually sees, and keeps the survivors. A cloud that starts spread across
+the whole map — global localization — collapses onto the correct pose within a few metres of driving,
+provided the environment offers enough distinguishing structure. A long, featureless corridor, by
+contrast, leaves the along-corridor position genuinely ambiguous, and the particle cloud will remain
+stretched in that direction until the robot reaches a distinguishing feature such as a doorway.
+
+The *adaptive* in AMCL refers to varying the number of particles with the robot's uncertainty: many
+particles while the belief is spread out and the problem is hard, far fewer once the pose has
+converged and the cloud is tight. This keeps global localization robust without paying its cost during
+routine tracking.
+
+To run AMCL, launch the localization stack, pointing it at the saved map:
+
+```bash
+ros2 launch nav2_bringup localization_launch.py \
+  map:=$HOME/maps/my_world.yaml use_sim_time:=true
+```
+
+In RViz, add a *Map* display and a *PoseArray* display subscribed to `/particlecloud` to see the
+particles directly. AMCL does not assume it knows the starting pose, so it must be given an initial
+estimate: use the **2D Pose Estimate** tool in RViz to click the robot's approximate location and drag
+in its heading direction. The particle cloud will appear centred there; as the robot drives, watch the
+cloud tighten as scan after scan winnows the hypotheses. AMCL publishes the converged estimate as the
+`map` → `odom` correction — exactly the transform `slam_toolbox` provided during mapping — so that
+everything downstream, including the Nav2 stack of the next chapter, sees a consistent estimate of
+where the robot is on the map.
+
+## Hands-on project: map and localize
+
+This project exercises the full pipeline of the chapter: build a map by driving, persist it, then
+localize within it on a fresh run. The companion code is in `code/ch10-slam/`, which contains the
+launch files, a tuned `slam_toolbox` parameter file, and the pose-monitor node described below.
+
+**Part 1 — Build and save a map.** Launch the simulated world and `slam_toolbox` in online
+asynchronous mode with `use_sim_time:=true`, and open RViz with a *Map* display. Using keyboard
+teleoperation, drive the robot on a route that covers the whole environment and returns to its
+starting point at least once so that a loop closes. When the map looks complete and consistent,
+save it with `map_saver_cli` to produce the `.pgm` and `.yaml` pair.
+
+**Part 2 — Localize within the saved map.** Stop SLAM. Restart the simulation and launch the AMCL
+localization stack against the map you saved. Place the robot somewhere other than the map's origin,
+give AMCL an approximate initial pose with the RViz **2D Pose Estimate** tool, and drive a short
+distance. Observe the particle cloud in the `/particlecloud` display contract from a broad spread to
+a tight cluster as the estimate converges.
+
+**Part 3 — Monitor convergence quantitatively.** Rather than judging convergence by eye, run the
+provided node, which subscribes to `/amcl_pose` (a `PoseWithCovarianceStamped`) and reports the trace
+of the position covariance — a single number summarizing the localizer's uncertainty. A minimal
+version of that node is:
+
+```python
+import math
+import rclpy
+from rclpy.node import Node
+from geometry_msgs.msg import PoseWithCovarianceStamped
+
+
+class PoseMonitor(Node):
+    """Reports AMCL's positional uncertainty as it converges."""
+
+    def __init__(self):
+        super().__init__("pose_monitor")
+        self.create_subscription(
+            PoseWithCovarianceStamped, "/amcl_pose", self.on_pose, 10
+        )
+
+    def on_pose(self, msg: PoseWithCovarianceStamped) -> None:
+        cov = msg.pose.covariance          # row-major 6x6
+        var_x, var_y = cov[0], cov[7]      # variance in x and y
+        spread = math.sqrt(var_x + var_y)  # standard deviation of position (m)
+        p = msg.pose.pose.position
+        self.get_logger().info(
+            f"pose=({p.x:+.2f}, {p.y:+.2f}) m  uncertainty={spread:.3f} m"
+        )
+
+
+def main() -> None:
+    rclpy.init()
+    node = PoseMonitor()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()
+```
+
+Run it alongside the localization stack and watch the reported uncertainty fall as the robot moves.
+Record the value immediately after setting the initial pose and again once the cloud has converged;
+the ratio between them is a concrete measure of how much information the robot has gained from a few
+seconds of driving. This is the quantity you will manipulate in the exercises.
+
+## Exercises
+
+1. ⭐ Build the same map twice, once with a high-quality laser configuration and once with reduced
+   range or increased noise (both are parameters of the simulated sensor). Save both maps and compare
+   them visually. Describe which features degrade first as sensor quality drops, and explain why in
+   terms of scan matching.
+2. ⭐⭐ Using the pose-monitor node, record the reported uncertainty from the moment an initial pose is
+   set until AMCL converges, for two starting locations: one near a distinctive corner and one in the
+   middle of a long, featureless corridor. Plot uncertainty against time for both and explain the
+   difference with reference to the weighting step of the particle filter.
+3. ⭐⭐ Reproduce the kidnapped-robot problem: once AMCL has converged, teleport the robot to a distant
+   part of the map without informing the localizer, and observe the result. Explain why recovery is
+   slow or fails, and describe what change to the particle set would make the localizer robust to this
+   event.
+4. ⭐⭐⭐ Systematically vary two `slam_toolbox` parameters that govern loop closure (for example the
+   search distance and the minimum score to accept a closure). For each setting, map a route with a
+   large loop and quantify map quality — for instance by measuring the misalignment of a wall that
+   should meet itself after the loop. Report the trade-off between accepting more closures and
+   admitting false ones.
+
+## Beyond 2D grid SLAM
+
+The methods of this chapter — 2D occupancy grids, laser scan matching, and pose-graph optimization —
+are the practical mainstream for indoor wheeled robots, but they are one region of a larger landscape.
+*Graph-based SLAM* as presented here extends naturally to three dimensions and to other sensors: a robot
+carrying a camera performs **visual SLAM**, in which the front-end tracks image features across frames
+instead of matching laser scans, while the back-end remains the same pose-graph optimization. Systems that
+fuse a camera with an inertial measurement unit (visual-inertial SLAM) are what allow drones and headsets
+to track themselves without any external infrastructure. The unifying idea, in every case, is the one
+developed above: represent the trajectory and map as a graph of poses linked by measured constraints, use
+loop closure to enforce global consistency, and solve for the configuration that best explains all the
+data at once.
+
+## Summary
+
+Localization estimates a robot's pose within a known map, and because both motion and measurement are
+noisy, it is properly cast as maintaining a probability distribution — a belief — refined by the
+predict–correct Bayes filter of @sec-fusion. Maps for indoor wheeled robots are usually occupancy grids,
+which record for each cell the probability that it is occupied, accumulated over many observations. SLAM
+removes the assumption that a map is given and confronts the chicken-and-egg entanglement of mapping and
+localization by estimating trajectory and map jointly. Modern SLAM separates a front-end, which turns
+sensor data into constraints through scan matching, from a back-end, which optimizes a pose graph;
+loop closure is the mechanism that keeps large maps globally consistent. In ROS 2, `slam_toolbox` builds
+and serializes maps, `nav2_map_server` exports them for reuse, and AMCL localizes within a saved map using
+Monte Carlo (particle-filter) localization, adapting the number of particles to the difficulty of the
+current estimate. With a map and a reliable estimate of its place within it, the robot is finally equipped
+to plan and execute motion — the subject of @sec-nav2.
+
+**Key terms:** localization, belief, Bayes filter, dead reckoning, occupancy grid map, log-odds,
+resolution, SLAM, front-end, back-end, scan matching, pose-graph optimization, loop closure,
+slam_toolbox, AMCL, Monte Carlo localization, particle filter, kidnapped-robot problem.

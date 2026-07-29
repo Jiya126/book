@@ -1,0 +1,450 @@
+# Nodes, Topics, Services, and Actions {#sec-ros2-comms}
+
+::: {.callout-tip title="Learning objectives"}
+By the end of this chapter you will be able to:
+
+- Write ROS 2 nodes in Python that publish and subscribe to topics using `rclpy`.
+- Distinguish the four communication patterns — topics, services, actions, and parameters — and state the interaction each is designed for.
+- Define custom message, service, and action interfaces and explain when a custom interface is warranted.
+- Reason about Quality of Service policies and choose compatible settings for a given data stream.
+- Select the appropriate communication pattern for a task and justify the choice.
+:::
+
+## Introduction
+
+@sec-ros2-start introduced the computation graph as a network of nodes that exchange
+messages over topics, and it treated the publish–subscribe topic as the sole means of
+communication. Topics are indeed the most common pattern, but they are not the only
+one, and using them for every interaction leads to awkward and fragile designs. ROS 2
+provides four distinct communication mechanisms — **topics**, **services**,
+**actions**, and **parameters** — each matched to a different kind of interaction
+between nodes. Choosing correctly among them is one of the central design skills in
+robotics software, and it is the subject of this chapter.
+
+The chapter treats each pattern in turn, with enough depth and working code that a
+student can build a functioning multi-node system. It develops the topic pattern
+concretely with a Python publisher and subscriber, explains how data types are defined
+and when custom interfaces are appropriate, introduces services and actions for
+request–response and long-running interactions respectively, covers parameters for
+configuration, and presents the essentials of Quality of Service. It closes with a
+decision framework and a three-node pipeline that exercises the material. Every project
+from @sec-sim onward is built from these four patterns.
+
+## Nodes and the workspace
+
+Before writing communicating nodes, recall from @sec-ros2-start that a **node** is an
+independent process with a single, bounded responsibility. In `rclpy`, the Python
+client library for ROS 2, a node is written as a class that inherits from
+`rclpy.node.Node`. The node's communication endpoints — its publishers, subscribers,
+service servers and clients, and action interfaces — are created in the constructor,
+and its logic runs in callbacks invoked by an *executor* that the program hands control
+to by calling `rclpy.spin`.
+
+Nodes are organized into **packages**, the unit of build and distribution in ROS 2, and
+packages live in a **workspace**, a directory that is built with the `colcon` tool and
+then sourced (exactly as described in @sec-ros2-start) to make its packages available.
+The companion code for this chapter, in `code/ch05-comms/`, is a complete package with
+the full source, build configuration, and launch files; the listings below show the
+essential parts.
+
+## Publishers, subscribers, and topics
+
+A **topic** is a named, typed channel carrying a stream of messages from publishers to
+subscribers. It implements *asynchronous, many-to-many, one-way* communication: a
+publisher sends messages without waiting for or knowing about any recipient, any number
+of subscribers may receive them, and there is no reply. This pattern fits **continuous
+data streams** — sensor readings, state estimates, velocity commands — where data flows
+steadily and the producer neither needs nor expects an acknowledgement. @fig-pubsub
+shows this decoupling.
+
+```{mermaid}
+%%| label: fig-pubsub
+%%| fig-cap: "Publish–subscribe communication: a publisher node sends messages on a named topic that any number of subscriber nodes can receive."
+%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '18px'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 80, 'rankSpacing': 110, 'diagramPadding': 20, 'padding': 16, 'useMaxWidth': false}}}%%
+flowchart LR
+  P["Publisher node"]:::sense -->|"&nbsp;messages&nbsp;"| TOP(["/topic"]):::decide
+  TOP --> S1["Subscriber node A"]:::think
+  TOP --> S2["Subscriber node B"]:::think
+  classDef sense fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20,stroke-width:2px;
+  classDef think fill:#E3F2FD,stroke:#1565C0,color:#0D47A1,stroke-width:2px;
+  classDef decide fill:#FFF8E1,stroke:#F9A825,color:#E65100,stroke-width:2px;
+```
+
+::: {.callout-note title="Definition"}
+A **topic** is a named bus over which nodes exchange messages of a single fixed type
+using the publish–subscribe pattern. Publishers and subscribers are decoupled: they
+share only the topic name and message type, and are unaware of one another's identity,
+number, or lifetime.
+:::
+
+### A publisher in Python
+
+The following node publishes a `std_msgs/String` message to the `chatter` topic twice
+per second. It illustrates the standard structure of every `rclpy` node: initialize the
+client library, construct a node, create an endpoint, drive it from a timer, spin, and
+shut down cleanly.
+
+```python
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import String
+
+
+class MinimalPublisher(Node):
+    def __init__(self):
+        super().__init__("minimal_publisher")
+        # Create a publisher: message type, topic name, queue depth.
+        self.publisher = self.create_publisher(String, "chatter", 10)
+        # Fire a callback every 0.5 s to publish a message.
+        self.timer = self.create_timer(0.5, self.timer_callback)
+        self.count = 0
+
+    def timer_callback(self):
+        msg = String()
+        msg.data = f"message number {self.count}"
+        self.publisher.publish(msg)
+        self.get_logger().info(f"Publishing: {msg.data}")
+        self.count += 1
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = MinimalPublisher()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()
+```
+
+Three details are worth naming. The third argument to `create_publisher`, here `10`, is
+the **queue depth**: the number of outgoing messages buffered if subscribers cannot keep
+up. It is a Quality of Service setting, discussed below. The `timer` decouples the
+publishing rate from the rest of the program, a pattern used pervasively for periodic
+work. And `rclpy.spin` hands the thread to ROS 2, which thereafter invokes the node's
+callbacks as events occur; without it, no callbacks run.
+
+### A subscriber in Python
+
+The matching subscriber creates a subscription to the same topic and type, supplying a
+callback that ROS 2 invokes for each message received.
+
+```python
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import String
+
+
+class MinimalSubscriber(Node):
+    def __init__(self):
+        super().__init__("minimal_subscriber")
+        # Subscribe: type, topic name, callback, queue depth.
+        self.subscription = self.create_subscription(
+            String, "chatter", self.listener_callback, 10
+        )
+
+    def listener_callback(self, msg):
+        self.get_logger().info(f"Received: {msg.data}")
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = MinimalSubscriber()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()
+```
+
+Run in separate terminals, these two nodes reproduce the talker/listener behaviour of
+@sec-ros2-start, now in code the reader controls. The publisher and subscriber share
+only the string `"chatter"` and the type `String`; either can be replaced, restarted,
+or duplicated without the other's knowledge. That decoupling is the source of the
+pattern's flexibility and the reason topics are the default choice for streaming data.
+
+## Message types and custom interfaces
+
+Every topic carries messages of exactly one **type**, and that type is defined
+separately from any node, in an **interface definition**. Standard packages supply a
+large catalogue of ready-made types — `std_msgs` for primitives, `sensor_msgs` for
+cameras and laser scans, `geometry_msgs` for poses and velocities — and these should be
+preferred whenever they fit, because tools and third-party nodes already understand
+them.
+
+A message type is described in a `.msg` file: a list of fields, each a typed name. A
+velocity command, for instance, is expressed by the standard `geometry_msgs/Twist`,
+whose definition can be printed with `ros2 interface show geometry_msgs/msg/Twist`. When
+no standard type captures the data a system produces, one defines a **custom message**.
+The following `.msg` file describes a labelled temperature reading:
+
+```text
+# TemperatureReading.msg
+std_msgs/Header header      # timestamp and coordinate frame
+float64 celsius             # measured temperature
+string sensor_id            # which sensor produced it
+```
+
+Custom interfaces are declared in a dedicated package built with the appropriate build
+type, which generates the Python and C++ classes the nodes import. The mechanics are
+carried out in the companion code; the design point is more important than the
+procedure.
+
+::: {.callout-important title="Prefer standard interfaces"}
+A custom message is warranted only when no standard type fits the data. Reaching for a
+custom type prematurely is a common early mistake: it fragments the ecosystem, because
+generic tools and existing nodes cannot interpret a bespoke type, and it couples nodes
+to a definition that must then be maintained. Before defining a new interface, search
+the standard packages, and prefer composing standard types (as fields of a small custom
+message) over inventing wholly new ones.
+:::
+
+Services and actions, introduced next, are defined by analogous `.srv` and `.action`
+files that reuse message types for their constituent parts.
+
+## Services: request and response
+
+Not every interaction is a stream. Sometimes a node needs to ask another node a
+question and wait for a specific answer, or command an action and be told whether it
+succeeded. Topics model this poorly: there is no built-in notion of a reply, and no way
+to associate a response with a particular request. For this, ROS 2 provides
+**services**.
+
+A service implements *synchronous, one-to-one, two-way* communication following the
+**request–response** pattern. A node offering a service is a *server*; a node using it
+is a *client*. The client sends a request and blocks (or awaits) until the server
+returns a response. The interaction is discrete and short: it happens once per call and
+completes quickly.
+
+::: {.callout-note title="Definition"}
+A **service** is a named endpoint implementing request–response communication. A client
+sends a typed request to a server and receives a single typed response in return. The
+type is defined in a `.srv` file, whose request and response sections are separated by
+`---`.
+:::
+
+A service to add two integers, the canonical example, is defined as follows:
+
+```text
+# AddTwoInts.srv
+int64 a
+int64 b
+---
+int64 sum
+```
+
+Services suit interactions that are quick and that logically demand an answer:
+querying a node's current configuration, requesting a coordinate transform, or
+triggering a fast operation such as "clear the map." They are the wrong choice for
+anything slow. Because a service client waits for the response, calling a service that
+takes seconds to complete blocks the caller and offers no progress information and no
+way to abort. Tasks of that kind call for actions.
+
+## Actions: long-running goals
+
+Many robot tasks take substantial and variable time to complete: navigating to a
+distant waypoint, rotating to a heading, executing a grasp. Such tasks share three
+needs that neither topics nor services meet. The caller wants **feedback** on progress
+while the task runs; it wants the ability to **cancel** the task before completion; and
+it wants a definite **result** at the end. ROS 2's fourth pattern, the **action**, is
+built precisely for this.
+
+An action combines the other patterns internally. A client sends a *goal* to an action
+server; the server may accept or reject it. While an accepted goal executes, the server
+publishes periodic *feedback*; the client may *cancel* the goal at any time; and when
+the goal finishes, the server returns a *result* with an outcome status. An action is
+thus **asynchronous, one-to-one, goal-oriented** communication with feedback and
+preemption.
+
+::: {.callout-note title="Definition"}
+An **action** is a communication pattern for long-running, preemptable tasks. A client
+sends a goal to a server, which reports feedback during execution, accepts a possible
+cancellation, and returns a final result. The type is defined in a `.action` file with
+three sections — goal, result, and feedback — separated by `---`.
+:::
+
+A navigation-style action illustrates the three-part definition:
+
+```text
+# MoveToGoal.action
+# Goal: where to go
+geometry_msgs/Point target
+---
+# Result: reported once, at the end
+bool success
+float64 distance_travelled
+---
+# Feedback: reported periodically while moving
+float64 distance_remaining
+```
+
+The `Nav2` navigation stack in @sec-nav2 exposes its "navigate to pose" capability as
+exactly such an action, and behaviour trees in @sec-bt orchestrate robot tasks largely
+by invoking actions. Recognizing when a task is long-running and preemptable — and
+therefore calls for an action rather than a service — is a judgement the following
+section makes systematic.
+
+## Parameters
+
+The fourth mechanism differs in kind from the other three: it configures nodes rather
+than moving data between them. A **parameter** is a named, typed value belonging to a
+node that can be set at launch and, in many cases, changed at runtime. Parameters
+express the settings that ought not be hard-coded — a control gain, a sensor's frame
+name, a publishing rate, a topic to remap.
+
+```python
+class ConfigurablePublisher(Node):
+    def __init__(self):
+        super().__init__("configurable_publisher")
+        # Declare a parameter with a default value.
+        self.declare_parameter("publish_rate_hz", 2.0)
+        rate = self.get_parameter("publish_rate_hz").value
+        self.timer = self.create_timer(1.0 / rate, self.timer_callback)
+```
+
+Declaring parameters, rather than reading configuration from files a node parses
+itself, lets the same node be reused across robots and lets its behaviour be adjusted
+from launch files (@sec-sim) or the `ros2 param` command line without editing code.
+Good ROS 2 nodes expose their tunable behaviour as parameters for exactly this reason.
+
+## Quality of Service
+
+Because ROS 2 communication runs over DDS (@sec-ros2-start), each topic connection
+carries a **Quality of Service (QoS)** profile: a set of policies governing how
+messages are delivered. QoS is what allows a single mechanism to serve both a lossy,
+high-rate camera stream and a critical, must-arrive command. The policies encountered
+most often are the following.
+
+| Policy | Options | Effect |
+| --- | --- | --- |
+| Reliability | `reliable` / `best_effort` | Whether delivery is guaranteed (with retransmission) or messages may be dropped |
+| History | `keep_last(N)` / `keep_all` | How many past messages are buffered |
+| Durability | `volatile` / `transient_local` | Whether late-joining subscribers receive messages sent before they connected |
+
+The queue depth passed to `create_publisher` and `create_subscription` is shorthand for
+a `keep_last` history of that size with otherwise default policies. The guiding
+principle is to match the profile to the data. A stream of sensor readings is best sent
+`best_effort`: the newest reading matters and a dropped one is soon superseded, so
+retransmission wastes bandwidth. A one-time command or a map is best sent `reliable`,
+and a map or a robot description is often `transient_local` so that a subscriber
+starting late still receives the last published value.
+
+::: {.callout-important title="QoS profiles must be compatible"}
+A subscriber receives messages from a publisher only if their QoS profiles are
+*compatible*. The most common silent failure in ROS 2 is a `reliable` subscriber that
+receives nothing from a `best_effort` publisher: the connection is never established
+because a reliable subscriber demands a guarantee the publisher will not provide.
+When a topic clearly has active publishers yet a subscriber receives no data, a QoS
+mismatch is the first hypothesis to test, using `ros2 topic info --verbose` to inspect
+both endpoints' profiles.
+:::
+
+## Choosing a communication pattern
+
+The four patterns are not interchangeable; each models a distinct interaction, and the
+right choice usually follows directly from the nature of the task. Two questions settle
+most cases. First, is this a continuous flow of data, or a discrete interaction with a
+definite outcome? Second, if discrete, is it fast, or slow enough to need progress and
+cancellation? The table condenses the reasoning.
+
+| Use | When the interaction is | Example |
+| --- | --- | --- |
+| Topic | A continuous, one-way data stream with no reply | Laser scans, odometry, velocity commands |
+| Service | A quick request that needs a single reply | Query a value; trigger a fast, instantaneous operation |
+| Action | A long-running, goal-directed task needing feedback and cancellation | Navigate to a pose; execute a grasp |
+| Parameter | Configuration rather than data movement | A control gain; a frame name; a rate |
+
+A useful discipline is to reserve services for interactions that genuinely complete in
+a small fraction of a second, and to treat any task whose duration a user might wait on
+— or wish to abort — as an action. Sending commands that should stream continuously,
+such as velocities, over anything but a topic is a similarly reliable sign of a
+misfit. These distinctions recur in every subsequent system in the book.
+
+## Hands-on project: a sensor → processor → command pipeline
+
+The objective of this project is to build a complete three-node system that exercises
+the topic pattern end to end and reflects the decomposition of a real robot's
+software into single-responsibility nodes. The full package, with build files and a
+launch file that starts all three nodes together, is in `code/ch05-comms/`; the
+outline and the core of each node follow.
+
+The pipeline mirrors the sense–think–act loop of @sec-what-is-a-robot in miniature:
+
+- A **sensor node** simulates a range sensor, publishing a distance-to-obstacle reading
+  on the `range` topic at a fixed rate (the *sense* stage).
+- A **processor node** subscribes to `range`, applies a decision rule — stop when an
+  obstacle is closer than a threshold, otherwise proceed — and publishes the resulting
+  command on `cmd` (the *think* stage).
+- A **command node** subscribes to `cmd` and reports the action it would take, standing
+  in for a motor driver (the *act* stage).
+
+The processor node is the heart of the pipeline and shows a node that is both a
+subscriber and a publisher — the common shape of every intermediate stage in a robot's
+data flow.
+
+```python
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import Float64, String
+
+
+class Processor(Node):
+    def __init__(self):
+        super().__init__("processor")
+        self.declare_parameter("stop_distance_m", 0.5)
+        self.stop_distance = self.get_parameter("stop_distance_m").value
+        self.sub = self.create_subscription(
+            Float64, "range", self.on_range, 10
+        )
+        self.pub = self.create_publisher(String, "cmd", 10)
+
+    def on_range(self, msg):
+        command = "STOP" if msg.data < self.stop_distance else "GO"
+        self.pub.publish(String(data=command))
+        self.get_logger().info(f"range={msg.data:.2f} m -> {command}")
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    rclpy.spin(Processor())
+    rclpy.shutdown()
+```
+
+The threshold is exposed as a parameter rather than hard-coded, so the pipeline's
+behaviour can be retuned from the launch file with no change to the source. Bringing up
+all three nodes and observing the topics with `ros2 topic echo` demonstrates how a
+robot's behaviour emerges from small nodes communicating over well-chosen channels —
+the organizing idea of every ROS 2 system in this book.
+
+## Exercises
+
+1. ⭐ Extend the pipeline with a fourth node that subscribes to the `range` topic and republishes a moving average of the last five readings on a new `range_filtered` topic. Verify with `ros2 topic echo` that both raw and filtered streams are present.
+2. ⭐⭐ The command node currently reacts to a stream. Replace the direct command with a *service* the processor calls to request a stop, and explain in one paragraph why a service is or is not a good fit for this particular interaction.
+3. ⭐⭐ Convert a slow operation — for example, "rotate in place by a given angle" — from a service into an *action* that publishes feedback on remaining angle and supports cancellation. Describe what feedback and result fields you chose and why.
+4. ⭐⭐⭐ Design the message, service, and action interfaces for a small delivery robot that accepts pickup requests, reports battery state continuously, and executes multi-minute delivery goals. For each interface, name the pattern, justify it against the decision criteria in this chapter, and note where you reused a standard type instead of defining a custom one.
+
+## Summary
+
+ROS 2 provides four communication mechanisms, each modelling a different interaction.
+*Topics* carry continuous, one-way, many-to-many data streams and are the default for
+sensor data, state, and commands; they are written in `rclpy` as publishers and
+subscribers that share only a name and a message type. *Services* implement quick
+request–response exchanges for interactions that demand a single answer. *Actions*
+handle long-running, preemptable goals, providing feedback, cancellation, and a final
+result. *Parameters* configure nodes rather than moving data, keeping settings out of
+source code. Every topic connection carries a Quality of Service profile whose
+policies — reliability, history, durability — must be compatible between publisher and
+subscriber, and matching the profile to the data (best-effort for streams, reliable for
+commands) is essential to correct communication. Choosing the right pattern follows
+from two questions about whether an interaction is a stream or a discrete exchange, and
+whether it is fast or long-running. Data types, including custom ones, are defined in
+interface files, though standard types should be preferred. With these patterns in
+hand, @sec-sim uses them to describe, simulate, and drive a complete robot.
+
+**Key terms:** node, package, workspace, topic, publisher, subscriber, message,
+custom interface, service, request–response, action, goal, feedback, result,
+parameter, Quality of Service, reliability, durability.

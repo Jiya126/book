@@ -1,0 +1,350 @@
+# Behaviour Trees and Task Planning {#sec-bt}
+
+::: {.callout-tip title="Learning objectives"}
+By the end of this chapter you will be able to:
+
+- Explain why behaviour trees address the scaling problems of finite state machines through modularity, reusability, and reactivity.
+- Read and build behaviour trees from their core node types and describe the tick semantics that drive them.
+- Describe how Nav2 uses a behaviour tree to structure navigation (@sec-nav2).
+- Explain the elements of symbolic task planning — states, goals, and actions — and how a planner produces goal-directed behaviour.
+:::
+
+## Introduction
+
+The previous chapter ended with a problem rather than a solution. The finite state
+machine is the natural first model of robot behaviour, but it scales poorly: transitions
+proliferate quadratically, cross-cutting concerns force states to multiply, and
+individual pieces of logic cannot be reused without rewiring the web of transitions
+that connects them. These are not defects of a particular machine but of the model
+itself, and by the late 2000s they had become acute enough — first in the video-game
+industry, then in robotics — to drive the adoption of an alternative: the **behaviour
+tree**.
+
+This chapter presents behaviour trees as the disciplined answer to state explosion. We
+begin by identifying precisely which properties a behaviour tree has that a finite state
+machine lacks, because those properties are the entire reason for the switch. We then
+develop the structure of a behaviour tree — its node types and the *tick* mechanism
+that executes it — in enough detail to read and write one. We connect this to Nav2
+(@sec-nav2), which is itself organized as a behaviour tree, so that the abstraction
+becomes concrete in a system you have already used. Finally, we step up one more level
+of abstraction to **symbolic task planning**, which does not merely execute a
+pre-authored behaviour but *constructs* a sequence of actions to achieve a goal — and we
+note the forward connection to @sec-llm, where large language models act as planners of
+exactly this kind.
+
+## Why behaviour trees
+
+A behaviour tree encodes behaviour as a tree of nodes that is *executed* rather than a
+graph of states that is *traversed*. This structural change sounds modest but it
+resolves each of the finite state machine's difficulties directly.
+
+The decisive difference concerns how control flows. In a finite state machine, control
+resides *in the states*: after entering a state, the machine stays there until an
+outgoing transition fires, and each state must know the names of the states it can
+transition to. Logic is therefore entangled — a state cannot be understood or reused in
+isolation because it is defined partly by its connections to other specific states. In
+a behaviour tree, control resides *in the structure of the tree*: a node does not know
+what runs before or after it, only whether its own work succeeded or failed. It reports
+that outcome to its parent, and the parent's *type* determines what happens next. This
+one property — that a node communicates with its parent solely through a success or
+failure result — is what yields the three advantages behaviour trees are prized for.
+
+**Modularity.** Because a node knows nothing of its siblings or its position in the
+tree, any node — or any whole subtree — is a self-contained unit. It can be understood,
+tested, and reasoned about entirely on its own. There is no equivalent of the finite
+state machine's outgoing transitions to trace.
+
+**Reusability.** A self-contained subtree can be lifted out and dropped into another
+tree, or into another part of the same tree, without modification. A "navigate to a
+pose" subtree written for one behaviour is reused verbatim in every behaviour that needs
+to navigate. In a finite state machine the same logic would have to be re-created and
+re-wired at each site of use.
+
+**Reactivity.** As we will see, a behaviour tree is not entered once and left to run; it
+is re-evaluated in its entirety many times per second, from the root down. This means
+the tree continuously re-checks its conditions and can abandon a running action the
+instant a higher-priority condition changes — reactivity that a finite state machine
+achieves only by adding explicit transitions out of every affected state. The
+behaviour tree gets it structurally, for free.
+
+::: {.callout-important title="Why this matters"}
+The cross-cutting low-battery requirement that forced a finite state machine to sprout
+transitions out of every state (as in @sec-fsm) is handled in a behaviour tree by a
+*single* node placed high in the tree. Because the tree is re-evaluated from the root
+on every tick, that one node is re-checked continuously and pre-empts everything below
+it whenever the battery is low — no transition from each state required. The property
+that cost the finite state machine a combinatorial explosion costs the behaviour tree
+one node.
+:::
+
+## Behaviour tree structure
+
+A behaviour tree is executed by a signal called a **tick**, generated at a fixed
+frequency and injected at the root. The tick propagates *down* the tree according to
+the rules of each node it reaches, and every node it touches returns one of exactly
+three statuses to its parent:
+
+- **`SUCCESS`** — the node achieved its objective.
+- **`FAILURE`** — the node could not achieve its objective.
+- **`RUNNING`** — the node needs more time; it has neither succeeded nor failed yet.
+
+The `RUNNING` status is what makes behaviour trees suitable for robotics, where actions
+such as navigating take many ticks to complete. A node that returns `RUNNING` reports
+that it is still working, and it will be ticked again on the next cycle to continue.
+Nodes fall into two broad kinds: **control-flow nodes** (the internal nodes, which have
+children and decide how ticks flow to them) and **leaf nodes** (which do the actual
+work of sensing and acting). The power of the model comes from a very small vocabulary
+of node types.
+
+::: {.callout-note title="Definition"}
+The core behaviour tree node types are:
+
+- **Sequence** — ticks its children left to right; returns `FAILURE` as soon as one
+  child fails, `RUNNING` while a child is running, and `SUCCESS` only if *all* children
+  succeed. It expresses **"do all of these, in order."** It is the logical *and*.
+- **Fallback** (also called **selector**) — ticks its children left to right; returns
+  `SUCCESS` as soon as one child succeeds, `RUNNING` while a child is running, and
+  `FAILURE` only if *all* children fail. It expresses **"try these in order until one
+  works."** It is the logical *or*, and the basis of recovery behaviour.
+- **Decorator** — has a single child and modifies its result or its ticking: for
+  example *Inverter* (swap success and failure), *Retry* (re-tick a failed child up to
+  *n* times), or *RepeatUntilSuccess*.
+- **Condition** — a leaf that checks something and returns `SUCCESS` or `FAILURE`
+  immediately, never `RUNNING` (e.g. "is an object detected?").
+- **Action** — a leaf that does something, possibly over many ticks, returning
+  `RUNNING` until it completes (e.g. "navigate to pose").
+:::
+
+The two composite nodes — sequence and fallback — are the workhorses, and together with
+conditions and actions they express a remarkable range of behaviour. The idiom that
+recurs most often pairs them: a fallback whose first child is a condition and whose
+second child is the action that *establishes* that condition. Read aloud, such a
+subtree says "if this is already true, do nothing (succeed); otherwise, make it true."
+For instance, a fallback of the condition `object_in_gripper?` and the action
+`pick_up_object` means "ensure the object is held." This "condition-or-action" pattern
+is to behaviour trees what the transition table is to finite state machines: the small
+reusable shape from which larger behaviour is assembled.
+
+Behaviour trees are conventionally written as diagrams, but they also have a compact
+textual form. The library that dominates ROS 2, `BehaviorTree.CPP`, uses an XML
+notation; a subtree that repeatedly patrols only while the battery is healthy reads:
+
+```xml
+<BehaviorTree>
+  <Sequence>
+    <Fallback>
+      <BatteryLow/>            <!-- condition: true (SUCCESS) if battery is low -->
+      <Inverter>               <!-- so the sequence proceeds only when NOT low -->
+        <AlwaysSuccess/>
+      </Inverter>
+    </Fallback>
+    <Patrol waypoints="{route}"/>   <!-- action: RUNNING until the route is done -->
+  </Sequence>
+</BehaviorTree>
+```
+
+For prototyping in Python, the `py_trees` library expresses the same ideas
+programmatically, which is convenient for learning because the tree is built from
+ordinary objects. A minimal "ensure the object is held" behaviour is a fallback with two
+leaves:
+
+```python
+import py_trees
+
+root = py_trees.composites.Selector(name="EnsureHeld", memory=False)
+root.add_children([
+    CheckGripperFull(name="object_in_gripper?"),   # Condition leaf
+    PickUpObject(name="pick_up_object"),            # Action leaf
+])
+tree = py_trees.trees.BehaviourTree(root)
+
+# The decision loop: tick the whole tree at a fixed rate.
+while rclpy.ok():
+    tree.tick()          # one tick = one top-to-bottom evaluation
+    rate.sleep()
+```
+
+The `tick()` call is the entire execution model. Each call re-evaluates the tree from
+the root, so conditions are re-checked and running actions are resumed on every cycle.
+This is worth dwelling on: unlike a finite state machine, which sits in a state, a
+behaviour tree holds essentially no "current position." It re-derives what to do from
+scratch each tick, which is exactly why it is inherently reactive and why a
+high-priority condition placed near the root pre-empts everything beneath it
+automatically.
+
+## Behaviour trees in ROS 2
+
+The clearest evidence that behaviour trees have become the standard structure for robot
+behaviour is that Nav2 — the navigation stack of @sec-nav2 — is built around one.
+Earlier we described Nav2 abstractly as a hybrid architecture with a global planner and
+a local controller; the component that *coordinates* those pieces, deciding when to
+plan, when to follow the path, and what to do when the robot gets stuck, is the
+**behaviour tree navigator**. It ticks a behaviour tree whose action leaves call the
+planner and controller servers over ROS 2 actions (@sec-ros2-comms), and whose control
+flow encodes the navigation logic itself.
+
+This design is why Nav2's recovery behaviour is so robust, and it is a direct
+illustration of the fallback idiom. The top of Nav2's default tree is, in essence, a
+fallback: *try to navigate normally; if that fails, run a recovery.* The
+"navigate normally" branch is a sequence that computes a path and follows it; the
+recovery branch is another fallback that tries progressively more drastic remedies —
+clear the costmap, spin in place, back up, wait — until one restores the robot's
+ability to proceed. Because the whole tree is re-ticked continuously, the robot returns
+to normal navigation the instant recovery succeeds, with no explicit transition to
+manage. Crucially, Nav2 lets you *swap in your own behaviour tree* by supplying a
+different XML file, so customizing high-level navigation logic requires editing a tree,
+not recompiling the stack. The recovery structure you will build in this chapter's
+project is a scaled-down version of exactly this pattern.
+
+## Task planning
+
+Everything so far assumes the behaviour was *authored* in advance: an engineer designed
+the tree, choosing which actions to run and in what order. This is appropriate when the
+set of tasks is known at design time, which covers a great many robots. But it has a
+ceiling. If a robot must achieve goals that its designer did not enumerate — "clear
+every cup from the table," where the number and arrangement of cups is unknown until
+run time — then no fixed tree can encode the right sequence in advance. What is needed
+is the ability to *construct* a sequence of actions automatically from a description of
+the goal. This is the province of **symbolic task planning**, the branch of artificial
+intelligence concerned with deliberation over discrete actions.
+
+::: {.callout-note title="Definition"}
+A **task planning problem** is specified by three elements:
+
+- a **state**, a description of the world in terms of symbolic facts (for example,
+  `robot_at(base)`, `holding(nothing)`, `cup_on(table)`);
+- a **goal**, a partial state the robot is required to bring about (for example,
+  `cup_on(shelf)`); and
+- a set of **actions**, each defined by its **preconditions** (facts that must hold for
+  it to be applicable) and its **effects** (the facts it makes true or false).
+
+A **plan** is a sequence of actions that transforms the initial state into one
+satisfying the goal.
+:::
+
+Given such a specification, a **planner** searches the space of action sequences for
+one whose cumulative effects satisfy the goal — reasoning, in effect, about the
+*consequences* of actions before any is taken. This is deliberation in the fullest
+sense of @sec-fsm: the robot builds an internal model and plans over it. A single
+action might be described, in the widely used Planning Domain Definition Language
+(PDDL), like this:
+
+```lisp
+(:action pick-up
+  :parameters (?obj ?loc)
+  :precondition (and (robot-at ?loc) (object-at ?obj ?loc) (hand-empty))
+  :effect       (and (holding ?obj) (not (hand-empty)) (not (object-at ?obj ?loc))))
+```
+
+The planner is handed the initial facts, the goal, and the full action library, and it
+returns an ordered plan — say `[go(table), pick-up(cup, table), go(shelf),
+place(cup, shelf)]`. The strength of this approach is generality: the same action
+definitions solve any goal expressible in their vocabulary, including goals the
+designer never explicitly considered. Its historical weakness is that writing complete,
+correct symbolic models of a messy physical world by hand is difficult and brittle.
+
+Planning and behaviour trees are complementary rather than competing, and the most
+capable robot architectures combine them: a planner deliberates to produce the *order*
+of high-level subtasks, and each subtask is executed by a robust, reactive behaviour
+tree that handles the moment-to-moment uncertainty the plan glossed over. This is the
+familiar hybrid of @sec-fsm at the scale of whole tasks — deliberation on top,
+reactivity below.
+
+::: {.callout-important title="Why this matters"}
+The hardest part of classical planning has always been *authoring the symbolic model* —
+translating a real goal and a real world into formal states, actions, preconditions,
+and effects. This is precisely the translation problem at which large language models
+excel. In @sec-llm we will see an LLM act as a planner: given a natural-language goal
+and a description of the robot's available actions, it emits an ordered sequence of
+those actions — often as a behaviour tree — turning the brittle, hand-built planner of
+classical AI into a far more flexible component. The action library you define in this
+chapter's project is exactly what such a model would plan over.
+:::
+
+## Hands-on project: a "fetch" behaviour tree
+
+This project expresses a complete fetch behaviour as a behaviour tree for the simulated
+differential-drive robot in Gazebo and RViz: the robot searches for a target object,
+detects it, navigates to it, picks it up (simulated by a gripper action or a simple
+attach), and returns it to a home location — with a recovery branch that handles the
+common failure of losing or never finding the object. The full package is in
+`code/ch13-bt/`; the specification below is what you build and verify.
+
+The top-level tree is a **fallback** with two children, encoding "accomplish the fetch,
+or recover":
+
+- The **main branch** is a **sequence** of five subtasks executed in order:
+  `Search` → `Detect` → `Navigate` → `PickUp` → `Return`. Because a sequence fails as
+  soon as any child fails, any breakdown in the fetch immediately propagates to the
+  top-level fallback, which then ticks the recovery branch.
+- The **recovery branch** is itself a **fallback** of progressively stronger remedies:
+  first re-run a wider `Search` (spin and scan more of the room); if that still yields
+  no detection, `ReturnToBase` and report failure to the operator. This mirrors Nav2's
+  layered recovery.
+
+@fig-fetch-bt shows the tree.
+
+```{mermaid}
+%%| label: fig-fetch-bt
+%%| fig-cap: "A behaviour tree for a fetch task: the top-level fallback runs the main sequence and triggers recovery on failure."
+%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '18px'}, 'flowchart': {'curve': 'linear', 'nodeSpacing': 40, 'rankSpacing': 75, 'diagramPadding': 24, 'padding': 14, 'useMaxWidth': true}}}%%
+flowchart TD
+  ROOT["<b>?</b> Fallback"]:::ctrl --> SEQ["&rarr; Sequence"]:::ctrl
+  ROOT --> REC["<b>?</b> Recovery"]:::decide
+  SEQ --> S1["Search"]:::think
+  SEQ --> S2["Detect"]:::think
+  SEQ --> S3["Navigate"]:::think
+  SEQ --> S4["Pick up"]:::think
+  SEQ --> S5["Return"]:::think
+  REC --> R1["Wider search"]:::think
+  REC --> R2["Return to base"]:::decide
+  classDef think fill:#E3F2FD,stroke:#1565C0,color:#0D47A1,stroke-width:2px;
+  classDef decide fill:#FFF8E1,stroke:#F9A825,color:#E65100,stroke-width:2px;
+  classDef ctrl fill:#F3E5F5,stroke:#7B1FA2,color:#4A148C,stroke-width:2px;
+```
+
+Implement the leaves as follows. `Search` is an *action* that rotates the robot and
+returns `RUNNING` until a detection appears (then `SUCCESS`) or a time budget expires
+(then `FAILURE`). `Detect` is a *condition* wrapping the object detector of Part III,
+returning `SUCCESS` when a detection exceeds the confidence guard. `Navigate` is an
+*action* that sends the detection's pose to Nav2 (@sec-nav2) and returns `RUNNING`
+until the navigation action completes. `PickUp` and `Return` follow the same
+`RUNNING`-until-done pattern. Build the tree in `py_trees`, tick it at a fixed rate from
+an rclpy node, and — as always — never block inside a leaf; return `RUNNING` and let the
+next tick resume the work.
+
+Two things to observe once it runs. First, compare this tree with the equivalent finite
+state machine you built in @sec-fsm: the recovery logic that would have required
+transitions out of several states here occupies a single, self-contained branch.
+Second, note that `Navigate` is a reusable subtree — it appears conceptually wherever
+the robot must move, and you can lift it into other behaviours unchanged. That reuse is
+the payoff the previous chapter was missing.
+
+## Exercises
+
+1. ⭐ Refactor the patrol-and-react finite state machine from @sec-fsm into a behaviour tree. Map each state to a subtree and each transition to control flow, and note which transitions disappear entirely.
+2. ⭐⭐ Add a second, higher-priority recovery to the fetch tree's top-level fallback that returns the robot to base whenever the battery is low, and explain why this required editing only one place in the tree rather than every subtask.
+3. ⭐⭐ Wrap the `Navigate` action in a *Retry* decorator so that a transient navigation failure is re-attempted up to three times before the branch reports failure. Describe how the tick semantics make this decorator work without any change to the `Navigate` leaf.
+4. ⭐⭐⭐ Define a small symbolic action library (in PDDL or an equivalent structure) for the fetch domain, and write a simple forward-search planner that, given an initial state and a goal, produces the ordered subtask list the behaviour tree then executes. Discuss how @sec-llm could replace your hand-written planner.
+
+## Summary
+
+Behaviour trees answer the scaling problems of finite state machines by relocating
+control from the states into the structure of a tree. Because a node communicates with
+its parent only through a `SUCCESS`, `FAILURE`, or `RUNNING` status and knows nothing of
+its siblings, behaviour trees are modular, their subtrees are reusable verbatim, and —
+because the whole tree is re-ticked from the root at a fixed rate — they are inherently
+reactive, letting a single high-priority node pre-empt everything below it. A small
+vocabulary of node types (sequence, fallback, decorators, conditions, and actions)
+composes into rich behaviour, most often through the "condition-or-action" fallback
+idiom that also underlies Nav2's robust, swappable recovery logic. Above the level of
+authored behaviour sits symbolic task planning, which represents the world as states,
+goals, and actions with preconditions and effects, and searches for a sequence of
+actions that achieves the goal — deliberation that complements the reactivity of
+behaviour trees and that, as @sec-llm will show, large language models are increasingly
+able to perform from natural-language goals.
+
+**Key terms:** behaviour tree, tick, `SUCCESS`/`FAILURE`/`RUNNING` status, sequence,
+fallback (selector), decorator, condition node, action node, modularity, reactivity,
+recovery branch, symbolic task planning, state, goal, action, precondition, effect,
+plan, PDDL.

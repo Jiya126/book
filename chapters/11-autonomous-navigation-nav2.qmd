@@ -1,0 +1,459 @@
+# Autonomous Navigation with Nav2 {#sec-nav2}
+
+::: {.callout-tip title="Learning objectives"}
+By the end of this chapter you will be able to:
+
+- State the navigation problem and decompose it into global planning, local control, and recovery.
+- Describe the Nav2 architecture and the role of its behaviour-tree navigator, planner server, controller server, and recovery behaviours.
+- Explain Dijkstra's algorithm and A\*, including the cost and heuristic notation that distinguishes them.
+- Configure a layered costmap from static, obstacle, and inflation layers.
+- Send navigation goals programmatically through the Nav2 action interface from a Python node.
+- Build an autonomous go-to-goal behaviour with dynamic obstacle avoidance and a multi-waypoint patrol.
+:::
+
+## Introduction
+
+The previous chapter left the robot with two things it lacked before: a map of its
+environment and a reliable estimate of its pose within that map (@sec-slam). These are the
+prerequisites for the capability this chapter develops — **autonomous navigation**, the
+ability to move safely and purposefully from where the robot is to where it has been asked
+to go. Navigation is where the sense–think–act loop of @sec-what-is-a-robot becomes a
+complete, self-directed system: the robot senses obstacles, thinks by planning and
+replanning a route, and acts by driving motors, continuously and without human steering.
+
+Navigation is not a single algorithm but a *stack* of cooperating components, because the
+problem naturally splits across time horizons. Deciding the overall route to a distant goal
+is a deliberative problem solved occasionally over the whole map; steering around a pedestrian
+who steps into the robot's path is a reactive problem solved many times a second over the
+robot's immediate surroundings. A well-designed navigation system runs both concurrently and
+lets them cooperate, and it must also decide what to do when both are stuck. In ROS 2, the
+mature, widely used framework that provides all of this is **Nav2**, the navigation stack, and
+this chapter is an applied study of it.
+
+We proceed from problem to architecture to algorithm to practice. After framing the
+navigation problem, we survey the Nav2 stack and the division of labour among its servers.
+We then examine the two planning horizons and the classical path-planning algorithms —
+Dijkstra's algorithm and A\* — that underlie global planning, giving the cost and heuristic
+notation precisely. We study costmaps, the layered obstacle representation on which planning
+operates. Finally we drive the robot autonomously, first from RViz and then from a Python node
+that sends goals through the Nav2 action interface, culminating in a multi-waypoint patrol with
+dynamic obstacle avoidance. The running example remains the simulated differential-drive robot in
+Gazebo and RViz.
+
+## The navigation problem
+
+::: {.callout-note title="Definition"}
+**Autonomous navigation** is the problem of computing and executing a safe, feasible motion
+that takes a robot from its current pose to a specified goal pose, in a possibly changing
+environment, using only the robot's own sensing and computation.
+:::
+
+Three words in this definition carry weight. **Safe** means the robot must not collide with
+obstacles — including obstacles that were not on the map when it was built, such as a moving
+person or a chair pushed into a corridor. **Feasible** means the motion must respect the
+robot's physical constraints: a differential-drive robot cannot move sideways, and it has
+limits on how fast it can accelerate and turn. **Changing** means the plan cannot be computed
+once and executed blindly; the robot must sense continuously and revise its motion as the world
+changes beneath it.
+
+These requirements are what force the split into two horizons. A **global planner** reasons over
+the whole map to find a route from start to goal — a path that is complete (it will find a route
+if one exists) and efficient, but computed against the static map and therefore ignorant of the
+pedestrian who just appeared. A **local planner**, more precisely a **controller**, reasons over
+a small window around the robot, turning the next stretch of the global path into actual velocity
+commands while dodging obstacles the global planner never saw. When both fail — the robot is
+boxed in, or its estimate has degraded — a third element, **recovery behaviours**, attempts to
+restore a workable situation. Nav2 is, in essence, a principled orchestration of these three.
+
+## The Nav2 architecture
+
+Nav2 is organized as a set of independent nodes, called *servers*, each responsible for one
+capability and each exposing its capability through the ROS 2 **action** interface introduced in
+@sec-ros2-comms. Actions are the right communication primitive here because navigation tasks are
+long-running, provide continuous feedback, and must be cancellable — precisely the properties
+actions were designed for. The servers are coordinated by a top-level navigator that decides,
+moment to moment, which of them to invoke. @fig-nav2-arch shows how these servers relate.
+
+| Component | Responsibility |
+| --- | --- |
+| **BT Navigator** | Orchestrates the whole task by executing a behaviour tree |
+| **Planner server** | Computes a global path over the map (global planning) |
+| **Controller server** | Follows the path and avoids obstacles (local control) |
+| **Behaviour server** | Runs recovery behaviours when navigation stalls |
+| **Smoother server** | Refines a raw global path into a smoother one |
+| **Waypoint follower** | Sequences navigation through an ordered list of goals |
+
+```{mermaid}
+%%| label: fig-nav2-arch
+%%| fig-cap: "The Nav2 architecture: a behaviour-tree navigator orchestrates planning, control, and recovery over layered costmaps."
+%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '16px'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 60, 'rankSpacing': 70, 'diagramPadding': 16, 'padding': 14, 'useMaxWidth': true}}}%%
+flowchart TD
+  BT["BT Navigator<br/><small>behaviour tree</small>"]:::ctrl --> PL["Planner server<br/><small>global path</small>"]:::think
+  BT --> CT["Controller server<br/><small>local control</small>"]:::think
+  BT --> RC["Behaviour server<br/><small>recovery</small>"]:::decide
+  CM["Costmaps<br/><small>global + local</small>"]:::sense --> PL
+  CM --> CT
+  CT --> CMD["Velocity commands<br/><small>/cmd_vel</small>"]:::act
+  classDef sense fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20,stroke-width:2px;
+  classDef think fill:#E3F2FD,stroke:#1565C0,color:#0D47A1,stroke-width:2px;
+  classDef decide fill:#FFF8E1,stroke:#F9A825,color:#E65100,stroke-width:2px;
+  classDef act fill:#FFE0B2,stroke:#EF6C00,color:#E65100,stroke-width:2px;
+  classDef ctrl fill:#F3E5F5,stroke:#7B1FA2,color:#4A148C,stroke-width:2px;
+```
+
+The **BT Navigator** is the brain of the stack. Rather than hard-coding the logic "plan a path,
+then follow it, and if that fails, recover," Nav2 expresses that logic as a **behaviour tree** — a
+structured, inspectable representation of a decision policy that is the subject of @sec-bt. For the
+purposes of this chapter it suffices to know that the behaviour tree is what calls the planner to
+get a path, hands that path to the controller to follow, monitors for failure, and triggers
+recoveries when needed; because the policy is data rather than code, it can be modified without
+recompiling anything. This is a deliberate forward reference: the same behaviour-tree machinery
+studied abstractly in @sec-bt is, in Nav2, doing real work.
+
+The **planner server** and **controller server** implement the two horizons described above, and
+each is a *plugin host*: the actual algorithm is a plugin, so one can swap the global planner or the
+local controller without changing the surrounding stack. The **behaviour server** hosts the recovery
+behaviours — typically *clear costmap* (discard stale obstacle data), *spin* (rotate in place to
+re-sense the surroundings), *back up* (reverse a short distance), and *wait* (pause for a transient
+obstruction to pass). The **smoother** and **waypoint follower** are conveniences: the former makes
+paths less jagged, the latter drives a sequence of goals in order, which is exactly what the patrol
+project requires.
+
+::: {.callout-note title="Why this matters"}
+The plugin-and-server architecture is the reason Nav2 is used across robots as different as warehouse
+transports and research rovers. Because the global planner, the local controller, the recovery
+behaviours, and even the orchestrating behaviour tree are all replaceable parts behind stable
+interfaces, adapting Nav2 to a new robot is largely a matter of configuration and selective
+replacement rather than rewriting a navigation system from scratch.
+:::
+
+## Global versus local planning
+
+The division between global and local planning is worth making concrete, because most navigation
+tuning consists of getting the two to cooperate.
+
+The **global planner** operates on the full static costmap (below) and searches for a path from the
+robot's current cell to the goal cell. It treats the problem as a graph search over the grid: cells
+are nodes, adjacent cells are connected by edges, and the planner finds a minimum-cost sequence of
+cells from start to goal. It runs relatively infrequently — when a new goal arrives, and again if the
+robot deviates too far from the path or the path becomes blocked — and it guarantees that if a route
+exists on the known map, one will be found. What it cannot do is react quickly: it plans against the
+map, not against this instant's sensor readings.
+
+The **controller** (local planner) operates on a small, robot-centred *local costmap* that is
+continuously refreshed from live sensor data. Its job is to produce the velocity command — for a
+differential-drive robot, a forward speed and a turn rate — that best advances the robot along the
+global path *right now* while staying clear of obstacles currently in view and respecting the robot's
+kinematic limits. It runs fast, typically 10–20 Hz, closing a tight sense–act loop. A common
+controller, DWB (a Dynamic Window approach), does this by sampling many candidate velocity commands,
+simulating the short trajectory each would produce, scoring those trajectories against multiple
+criteria (progress along the path, distance from obstacles, alignment with the goal), and executing
+the command whose trajectory scores best.
+
+The cooperation, then, is this: the global planner supplies a route that is correct in the large but
+blind to the immediate; the controller supplies motion that is correct in the immediate but follows,
+rather than second-guesses, the global route. When a new obstacle blocks the global path outright, the
+controller cannot resolve it alone, and the behaviour tree requests a fresh global plan around the
+obstruction. Understanding which component is responsible for a given behaviour is the key diagnostic
+skill in navigation, and it maps directly onto the sense–think–act failure analysis of
+@sec-what-is-a-robot.
+
+## Path-planning algorithms
+
+Global planning rests on classical graph search, and two algorithms — Dijkstra's algorithm and
+A\* — are worth understanding precisely, because Nav2's default grid planners are built on them and
+because their difference illustrates a general principle in search.
+
+Model the costmap as a graph in which each free cell is a node and each node is connected to its
+neighbours. Moving from one cell to an adjacent one incurs a **cost** — nominally the distance
+travelled, but inflated near obstacles (below) so that routes hugging walls cost more than routes
+through open space. For any node $n$, let $g(n)$ denote the cost of the cheapest path found so
+far from the start to $n$. Planning is the search for the goal node that minimizes total path cost.
+
+**Dijkstra's algorithm** finds the minimum-cost path by expanding nodes in order of increasing
+$g(n)$. It maintains a frontier of discovered-but-unexpanded nodes, always expands the frontier
+node with the smallest $g$, and relaxes its neighbours — updating a neighbour's $g$ whenever a
+cheaper route to it is found. Because it always expands the cheapest node first, the first time it
+reaches the goal it has found the optimal path. Its weakness is that it is *uninformed*: it expands
+outward from the start uniformly in all directions, exploring many cells that lead away from the goal,
+which is wasteful on a large map.
+
+**A\*** repairs this by adding a **heuristic** $h(n)$, an estimate of the remaining cost from
+$n$ to the goal. Instead of expanding the node with the smallest $g(n)$, A\* expands the node
+with the smallest
+
+$$
+f(n) = g(n) + h(n),
+$$
+
+the estimated total cost of a path *through* $n$. The $g(n)$ term keeps the search honest about
+cost incurred so far; the $h(n)$ term biases expansion toward the goal, so the search reaches for
+the goal rather than spreading blindly. On a grid, $h(n)$ is typically the straight-line
+(Euclidean) distance from $n$ to the goal, or the octile distance when diagonal moves are allowed.
+
+The guarantee that A\* still returns an optimal path depends on a property of the heuristic.
+
+::: {.callout-important title="Admissibility"}
+A heuristic $h(n)$ is **admissible** if it never overestimates the true remaining cost:
+$h(n) \le h^*(n)$, where $h^*(n)$ is the actual cost of the cheapest path from $n$ to the
+goal. With an admissible heuristic, A\* is guaranteed to find an optimal path. Straight-line distance
+is admissible because no route can be shorter than the straight line, which is why it is the standard
+choice. If $h(n) = 0$ for every node, A\* expands exactly as Dijkstra's algorithm does — Dijkstra
+is A\* with no heuristic — which shows the two as endpoints of one family: the more informative the
+(still admissible) heuristic, the fewer nodes A\* expands to find the same optimal path.
+:::
+
+In Nav2, the default `NavFn` planner computes such a grid path (using Dijkstra's algorithm by default,
+or A\* when configured), and the newer Smac planners extend the same search to account for the robot's
+turning constraints, producing paths a car-like or differential-drive robot can actually follow. The
+essential mental model, though, is the one above: search the costmap graph for a least-cost route, using
+a heuristic to focus the effort.
+
+## Costmaps
+
+Both planning horizons operate not on the raw occupancy grid of @sec-slam but on a **costmap** — a grid
+that assigns each cell a traversal cost rather than a mere occupied/free label. The costmap is where the
+robot's *physical size* and its *safety margin* enter planning, and Nav2 builds it as a stack of
+independent **layers**, each contributing information, combined into the final cost grid.
+
+- The **static layer** loads the map produced by SLAM (@sec-slam). It contributes the permanent
+  structure — walls, fixed furniture — and is essentially the saved occupancy grid.
+- The **obstacle layer** (and its 3D-aware sibling, the voxel layer) marks obstacles detected *live* by
+  the robot's sensors, and clears them again when sensors show the space is now free. This is the layer
+  through which a person stepping into a corridor becomes visible to the planner.
+- The **inflation layer** grows every obstacle by a margin, assigning cells near obstacles a high cost
+  that decays with distance. This is what keeps the robot from planning paths that graze walls, and it is
+  the single most important costmap parameter to understand.
+
+Inflation deserves elaboration because it encodes the robot's geometry into the map. The robot is not a
+point; it has a radius. If the planner treated it as a point on the raw map, it would happily route the
+robot's centre along a wall, driving its body into the wall. The inflation layer solves this by expanding
+obstacles. Within the robot's *inscribed radius* of any obstacle, a cell is marked lethal — placing the
+robot's centre there guarantees a collision. Beyond that, cost decays smoothly with distance $d$ from
+the obstacle, commonly as
+
+$$
+c(d) = (c_{\text{inscribed}} - 1)\, e^{-\gamma\,(d - r_{\text{inscribed}})},
+$$
+
+where $r_{\text{inscribed}}$ is the inscribed radius and $\gamma$ is a tunable decay rate. The
+effect is a gradient of caution around every obstacle: paths may pass near walls when necessary but pay a
+cost for doing so, so the planner prefers the middle of a corridor and squeezes close only when it must.
+The `inflation_radius` (how far the cost extends) and `cost_scaling_factor` (the decay rate $\gamma$)
+are the two knobs that trade off between hugging obstacles to find shorter routes and keeping a wide,
+conservative berth.
+
+Nav2 maintains two costmaps with different layer configurations: a **global costmap** covering the whole
+map for the global planner, and a **local costmap**, a small window that scrolls with the robot and is
+refreshed rapidly from sensors, for the controller. The exercises ask you to tune both.
+
+## Launching Nav2
+
+Bringing up navigation requires three things running together: the simulation, localization against a
+saved map (AMCL, from @sec-slam) so the robot knows where it is, and the Nav2 servers themselves. The
+`nav2_bringup` package provides launch files for each; in practice they are combined.
+
+```bash
+# Terminal 1: simulation (from Chapter 6)
+ros2 launch ch06_sim_robot world.launch.py
+
+# Terminal 2: localization against the map saved in Chapter 10
+ros2 launch nav2_bringup localization_launch.py \
+  map:=$HOME/maps/my_world.yaml use_sim_time:=true
+
+# Terminal 3: the Nav2 navigation servers
+ros2 launch nav2_bringup navigation_launch.py use_sim_time:=true
+```
+
+As with SLAM, `use_sim_time:=true` is mandatory in simulation so that every node shares the simulator's
+clock. Open RViz with the Nav2 configuration; set the robot's initial pose with the **2D Pose Estimate**
+tool so AMCL can localize; then use the **Nav2 Goal** tool to click a destination. The robot should plan
+a path (drawn on the map), begin driving, and steer around any obstacles it encounters. Sending goals by
+clicking is the right way to confirm the stack works. The remainder of the chapter is about issuing goals
+from code, which is what a real autonomous behaviour requires.
+
+## Sending goals programmatically
+
+Clicking goals in RViz exercises the stack but does not constitute autonomy; a robot that navigates itself
+must issue its own goals in response to its own logic. Nav2 exposes this through the action interface: the
+BT Navigator advertises a `NavigateToPose` action (and `NavigateThroughPoses` and `FollowWaypoints` for
+multi-goal missions). A client node sends a goal pose, receives periodic feedback such as distance
+remaining, and is notified when the task succeeds, fails, or is cancelled — the standard action lifecycle
+of @sec-ros2-comms.
+
+One can use the raw `rclpy` action client directly, but Nav2 ships a thin, readable wrapper,
+`nav2_simple_commander`, that removes the boilerplate and expresses navigation intent at the level a
+behaviour author cares about. Its `BasicNavigator` class is used throughout the project. A minimal
+go-to-goal node looks as follows.
+
+```python
+import rclpy
+from geometry_msgs.msg import PoseStamped
+from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
+
+
+def make_pose(navigator: BasicNavigator, x: float, y: float, yaw_z: float, yaw_w: float) -> PoseStamped:
+    """Build a PoseStamped in the map frame, stamped with the current time."""
+    pose = PoseStamped()
+    pose.header.frame_id = "map"
+    pose.header.stamp = navigator.get_clock().now().to_msg()
+    pose.pose.position.x = x
+    pose.pose.position.y = y
+    pose.pose.orientation.z = yaw_z   # quaternion; see Chapter 3 for orientation
+    pose.pose.orientation.w = yaw_w
+    return pose
+
+
+def main() -> None:
+    rclpy.init()
+    navigator = BasicNavigator()
+
+    # Wait until all Nav2 servers are up and localization is active.
+    navigator.waitUntilNav2Active()
+
+    goal = make_pose(navigator, x=2.0, y=1.0, yaw_z=0.0, yaw_w=1.0)
+    navigator.goToPose(goal)
+
+    # Poll for feedback until the task finishes.
+    while not navigator.isTaskComplete():
+        feedback = navigator.getFeedback()
+        if feedback:
+            remaining = feedback.distance_remaining
+            navigator.get_logger().info(f"distance remaining: {remaining:.2f} m")
+
+    result = navigator.getResult()
+    if result == TaskResult.SUCCEEDED:
+        navigator.get_logger().info("goal reached")
+    elif result == TaskResult.CANCELED:
+        navigator.get_logger().info("navigation canceled")
+    else:
+        navigator.get_logger().info("navigation failed")
+
+    rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()
+```
+
+Three points about this node generalize to every navigation client. First, `waitUntilNav2Active()` blocks
+until the servers are ready; sending a goal before the stack is up is a frequent early mistake. Second, the
+goal is a `PoseStamped` in the `map` frame — the frame anchored by localization — so the goal means a fixed
+place in the world, not a place relative to the robot. Third, the loop over `isTaskComplete()` is where a
+real behaviour lives: because feedback arrives continuously and the task is cancellable, the node can react
+to circumstances — abandon a goal that is taking too long, pre-empt it when a higher-priority task appears —
+which is exactly the kind of decision logic developed in @sec-fsm and @sec-bt.
+
+For a mission of several goals, `nav2_simple_commander` offers `followWaypoints`, which drives an ordered
+list of poses in turn:
+
+```python
+waypoints = [
+    make_pose(navigator, 2.0, 1.0, 0.0, 1.0),
+    make_pose(navigator, 2.0, -1.5, 0.0, 1.0),
+    make_pose(navigator, -1.0, -1.5, 0.0, 1.0),
+]
+navigator.followWaypoints(waypoints)
+while not navigator.isTaskComplete():
+    feedback = navigator.getFeedback()  # reports the current waypoint index
+```
+
+This is the primitive behind the patrol in the project below.
+
+## Hands-on project: autonomous go-to-goal and patrol
+
+This project assembles a complete autonomous navigation behaviour on top of the map built in @sec-slam. The
+companion code is in `code/ch11-nav2/`, which contains the bringup launch files, tuned global and local
+costmap parameter files, and the two navigation nodes described here.
+
+**Part 1 — Go to a goal, autonomously.** Bring up the simulation, AMCL localization against your saved map,
+and the Nav2 servers, all with `use_sim_time:=true`. Set the initial pose in RViz. Then run the go-to-goal
+node above, with a goal pose you have chosen from the map. Confirm that the robot plans a path, follows it,
+and arrives; watch the distance-remaining feedback stream in the terminal. This validates the full stack
+under program control rather than mouse control.
+
+**Part 2 — Avoid a dynamic obstacle.** With the robot en route to a goal, introduce an obstacle that was not
+present when the map was built — spawn a box in Gazebo, or place a simulated pedestrian, directly on the
+planned path. Observe the sequence: the obstacle appears in the local costmap's obstacle layer; the
+controller first attempts to steer around it locally; and if it blocks the route entirely, the behaviour tree
+requests a new global plan that routes around it. Note which component handled the avoidance, and relate it
+to the global-versus-local division above. If the robot becomes stuck, watch the recovery behaviours —
+clearing the costmap, spinning to re-sense — trigger in sequence.
+
+**Part 3 — Multi-waypoint patrol.** Extend the node into a continuous patrol. Define an ordered list of
+waypoints that form a loop through the environment, and use `followWaypoints` to drive them; when the list is
+exhausted, start again, so the robot patrols indefinitely. A compact patrol loop is:
+
+```python
+def patrol(navigator: BasicNavigator, waypoints: list[PoseStamped]) -> None:
+    """Drive the waypoint loop repeatedly until interrupted."""
+    lap = 0
+    while rclpy.ok():
+        lap += 1
+        navigator.get_logger().info(f"starting patrol lap {lap}")
+        navigator.followWaypoints(waypoints)
+        while not navigator.isTaskComplete():
+            feedback = navigator.getFeedback()
+            if feedback:
+                idx = feedback.current_waypoint
+                navigator.get_logger().info(f"heading to waypoint {idx}")
+        if navigator.getResult() != TaskResult.SUCCEEDED:
+            navigator.get_logger().warn("lap did not complete cleanly; retrying")
+```
+
+Run the patrol and then reintroduce the dynamic obstacle from Part 2 while a lap is in progress, confirming
+that obstacle avoidance and multi-goal sequencing operate together. The result — a robot that repeatedly
+traverses a route of its own accord, handling obstacles it was never told about — is a genuine autonomous
+behaviour, and a direct realization of the sense–think–act loop with which the book began.
+
+## Exercises
+
+1. ⭐ Send the robot to the same goal twice: once with the **Nav2 Goal** tool in RViz and once with the
+   go-to-goal node. Confirm the behaviour is identical, and explain what the RViz tool is doing in terms of
+   the action interface the node uses directly.
+2. ⭐⭐ Reduce the `inflation_radius` and then increase it substantially, replanning a route through a narrow
+   passage after each change. Describe how the chosen path changes and explain the result using the inflation
+   cost function $c(d)$; identify a value that is too small (unsafe) and one that is too large (unable to
+   traverse the passage).
+3. ⭐⭐ Configure the global planner to use A\* with a straight-line heuristic and then with no heuristic
+   (Dijkstra's algorithm). For a long route, compare the number of cells expanded and the resulting path.
+   Explain the difference in expanded cells using the notion of an admissible heuristic, and confirm that both
+   paths have the same cost.
+4. ⭐⭐⭐ Extend the patrol node so that, on detecting an obstacle that blocks a waypoint for longer than a
+   fixed timeout, it cancels the current goal, skips to the next waypoint, and records the skipped one for a
+   retry at the end of the lap. Describe how you used action feedback and cancellation to implement this, and
+   argue why this decision logic belongs in your node rather than inside Nav2.
+
+## Beyond the default stack
+
+The stack configured in this chapter uses Nav2's default plugins, but every component is replaceable, and
+serious deployments exploit that. The grid planners can be swapped for the **Smac** planners, which respect a
+robot's turning radius and are essential for car-like platforms that cannot turn in place. The DWB controller
+can be replaced by a **Model Predictive Path Integral** controller for smoother, more anticipatory motion. And
+because the orchestrating logic is a behaviour tree, the navigation policy itself — when to replan, which
+recoveries to attempt and in what order, how to handle a persistently blocked goal — can be edited as a tree
+rather than as code. That behaviour tree is the bridge to the next part of the book: the decision-making
+machinery that turns a collection of capabilities into coherent, goal-directed behaviour, developed in @sec-fsm
+and @sec-bt.
+
+## Summary
+
+Autonomous navigation moves a robot safely and feasibly from its pose to a goal pose in a changing
+environment, and it decomposes across time horizons: a global planner finds a route over the whole map, a
+local controller turns that route into moment-to-moment velocity commands while dodging live obstacles, and
+recovery behaviours intervene when both stall. Nav2 realizes this as a set of plugin-hosting servers —
+planner, controller, behaviour, smoother, waypoint follower — orchestrated by a behaviour-tree navigator, all
+communicating through the action interface of @sec-ros2-comms. Global planning is graph search over a costmap:
+Dijkstra's algorithm expands cells by cost $g(n)$, while A\* focuses the search with a heuristic, expanding
+by $f(n) = g(n) + h(n)$, and returns an optimal path whenever the heuristic is admissible. Costmaps are
+built as layers — static, obstacle, and inflation — with inflation encoding the robot's size and safety margin
+as a cost that decays with distance from obstacles. Goals are issued programmatically through the Nav2 action
+interface, most conveniently via `nav2_simple_commander`, enabling autonomous go-to-goal, dynamic obstacle
+avoidance, and multi-waypoint patrol. With navigation in place atop the localization and mapping of @sec-slam,
+the robot can act purposefully in the world; what remains is to decide *what* it should do, the subject of the
+chapters on decision-making that follow.
+
+**Key terms:** autonomous navigation, Nav2, global planner, local planner, controller, behaviour tree, BT
+navigator, planner server, controller server, recovery behaviour, Dijkstra's algorithm, A\*, cost $g(n)$,
+heuristic $h(n)$, admissible heuristic, costmap, static layer, obstacle layer, inflation layer, action
+interface, nav2_simple_commander, waypoint follower.

@@ -1,0 +1,489 @@
+# Language and Robots: LLM & VLM Agents {#sec-llm}
+
+::: {.callout-tip title="Learning objectives"}
+By the end of this chapter you will be able to:
+
+- Explain, intuitively, what large language and vision-language models are.
+- Turn natural-language commands into robot actions.
+- Use an LLM as a planner within a ROS 2 system, with safety guardrails.
+:::
+
+## Introduction
+
+Every capability developed so far in this book has expanded the robot's *think*
+stage: it can perceive objects (@sec-object-detection), estimate its own pose
+(@sec-fusion), build and localize within a map (@sec-slam), navigate to a goal
+(@sec-nav2), and choose among behaviours (@sec-bt). Yet the robot still receives its
+tasks in a rigid, machine-readable form — a goal pose expressed in metres, an object
+label drawn from a fixed vocabulary, a behaviour tree authored in advance by an
+engineer. The gap between what a person naturally *says* and what the robot can
+*accept* has, until recently, been bridged by hand-written parsers and menus of
+canned commands.
+
+Large language models (LLMs) and vision-language models (VLMs) narrow that gap. They
+allow a robot to accept instructions in ordinary language, to reason about how a
+high-level goal decomposes into steps it already knows how to execute, and to
+describe what it sees in words rather than in bounding boxes alone. This chapter
+explains what these models are without resorting to hype, shows how their outputs can
+be *grounded* in a physical robot's capabilities, and develops an architecture that
+connects a language model to the ROS 2 system built in earlier chapters. Throughout,
+the emphasis is on a disciplined engineering question: a language model is a powerful
+but fallible component, so how does one use it while preserving the safety and
+predictability a robot demands?
+
+## Large language models, intuitively
+
+A large language model is, at its core, a function that predicts the next unit of
+text given the text so far. Understanding this plain description — and resisting the
+temptation to read more into it — is the foundation for using these models
+responsibly in a robot.
+
+The units of text are called **tokens**. A tokenizer breaks text into pieces roughly
+the size of common word fragments; the word *navigation* might become the two tokens
+`navig` and `ation`. The model operates on sequences of tokens and, at each step,
+produces a probability distribution over which token comes next. Generating a
+response consists of repeatedly sampling a token from that distribution and appending
+it to the sequence.
+
+::: {.callout-note title="Definition"}
+A **large language model** is a neural network, typically based on the *transformer*
+architecture, trained on a very large corpus of text to predict the next token in a
+sequence. Because coherent continuation of arbitrary text requires implicit knowledge
+of grammar, facts, and patterns of reasoning, a model trained solely to predict text
+acquires a broad, if imperfect, competence at language-mediated tasks.
+:::
+
+Two aspects of how these models come to be explain both their strengths and their
+weaknesses.
+
+The first is **pretraining**. The model's parameters — often billions of them — are
+fit by exposing it to a vast corpus and adjusting the parameters so that its next-token
+predictions match the corpus. No task labels are required; the text itself supplies
+the supervision, since the "correct" next token is simply the one that actually
+followed. This is why the approach scales: text is abundant. The consequence is that
+the model's knowledge is a compressed statistical summary of its training data. It
+knows what was frequently written, not what is true, and it has no direct experience
+of the physical world.
+
+The second is **emergent capability**. As models grow in size and training data,
+they begin to perform tasks they were never explicitly trained on — summarizing,
+translating, answering questions, and, importantly for robotics, breaking a stated
+goal into a sequence of steps. These abilities are said to *emerge* because they were
+not programmed in; they are a by-product of learning to model language well. It is
+essential to read this claim precisely. Emergence describes a useful behaviour, not
+understanding or intent. The model has no goals, no awareness of the robot, and no
+grasp of consequences. It continues text plausibly, and plausible continuation
+happens to be a remarkably general tool.
+
+The transformer's key mechanism, *attention*, allows the model to weigh the relevance
+of every earlier token when predicting the next one, which is what lets it maintain
+coherence over long passages and follow instructions embedded in a prompt. For our
+purposes the internal mechanism matters less than one operational fact: the model's
+entire behaviour is conditioned on the text it is given. The text supplied to steer
+the model — the **prompt** — is therefore the primary means of controlling it, and
+designing prompts carefully is a large part of engineering with LLMs.
+
+## Vision-language models for grounded perception
+
+An LLM operates only on text and therefore has no access to what the robot sees. A
+**vision-language model** removes that restriction by accepting images alongside
+text. Internally, a VLM encodes an image into the same kind of representation the
+language model uses for tokens, so that the model can attend to visual content while
+generating or interpreting language.
+
+::: {.callout-note title="Definition"}
+A **vision-language model (VLM)** is a model trained on paired images and text so
+that it can answer questions about an image, describe its contents, or locate
+regions that correspond to a natural-language phrase. It connects perception to
+language, allowing a robot to be asked about *what it sees* in open-ended terms.
+:::
+
+The object detector of @sec-object-detection classifies regions of an image into a
+fixed set of labels chosen at training time; asked about an object outside that set,
+it is silent. A VLM is complementary. Because it was trained on language, it performs
+**open-vocabulary** perception: it can be asked to find "the red mug next to the
+laptop" even if neither "mug" nor "red" was an explicit class. This flexibility comes
+at a cost in precision and speed — a dedicated detector is faster and more reliable
+within its vocabulary — so the two are best combined rather than substituted. A
+practical robot uses a fast conventional detector for its known objects and reserves
+the VLM for the open-ended queries that language commands inevitably produce.
+
+For robotics the most useful VLM capability is **grounding** in the visual sense of
+the term: given a phrase, the model indicates *where* in the image the referenced
+object is, typically as a bounding box or point. This links the words in a command to
+pixels in the camera feed, and, once combined with depth and the coordinate
+transforms of @sec-math, to a position in the robot's world frame that navigation and
+manipulation can act upon.
+
+## Grounding language in the physical world
+
+The word *grounding* is used in a second, broader sense that is central to embodied
+AI, and the two senses must be kept distinct. A language model manipulates symbols
+whose meaning, for the model, is defined only by their statistical relationships to
+other symbols. The word *kitchen* is, to the model, a token that co-occurs with
+*stove* and *refrigerator*; it is not a place the robot can drive to. **Grounding**
+is the process of connecting the model's symbols to the robot's actual sensors,
+actuators, and world representations, so that a word corresponds to something the
+robot can perceive or do.
+
+Grounding operates in both directions. Inward, the robot's perceptions must be
+rendered into language the model can condition on: a list of detected objects and
+their locations, the robot's current pose, the names of rooms in its map. Outward, the
+model's language must be mapped onto the robot's concrete capabilities: the phrase
+"go to the kitchen" must resolve to a specific goal pose, and "pick up the mug" must
+resolve to a grasp action on a detected object. A language model left ungrounded will
+happily produce instructions that reference objects that are not present or actions
+the robot cannot perform. The architecture developed later in this chapter is, in
+large part, an apparatus for grounding: it constrains the model to a known vocabulary
+of skills and known entities in the environment, and it verifies the model's output
+against the robot's actual state before anything moves.
+
+## From language to structured tasks
+
+The first job in connecting language to a robot is converting a free-form command into
+a structured form the software can act on. Natural language is ambiguous and unbounded;
+robot software requires specific, typed inputs. The bridge is to ask the model not for
+prose but for a structured object — commonly JSON — whose fields the robot code can
+parse directly.
+
+Consider the command "bring me the blue box from the storage room." Rather than let
+the model reply conversationally, we instruct it, through the prompt, to emit a
+structured task drawn from a fixed schema:
+
+```json
+{
+  "intent": "fetch",
+  "object": "blue box",
+  "source_location": "storage_room",
+  "destination": "operator"
+}
+```
+
+This structured output is the contract between the fallible model and the
+deterministic robot system. The robot code never interprets English; it interprets
+this schema, whose fields are constrained to values the robot understands —
+`intent` is one of a known set of verbs, `source_location` must name a room that
+exists in the map. Requiring the model to fill a schema, rather than to speak freely,
+is one of the most effective techniques for making LLM output usable: it converts an
+open-ended generation problem into a constrained one, and it makes validation
+straightforward, because a malformed or out-of-vocabulary field can be detected and
+rejected before it reaches an actuator.
+
+## The LLM-as-planner pattern
+
+Filling a single task schema suffices for atomic commands. Real instructions,
+however, are often compound — "tidy the living room, then tell me when you are done" —
+and require decomposition into an ordered sequence of steps. This is a *planning*
+problem, and it connects directly to the task planning introduced in @sec-bt. The
+distinctive contribution of language models is a new way of producing such plans: the
+**LLM-as-planner** pattern.
+
+::: {.callout-note title="Definition"}
+In the **LLM-as-planner** pattern, a language model is given a high-level goal
+together with a description of the robot's available *skills* (its primitive,
+reliable behaviours) and is asked to produce an ordered plan composed only of those
+skills. The model supplies the flexible decomposition of the goal; the robot's own
+tested code supplies the execution of each step.
+:::
+
+The pattern rests on a clean division of labour that mirrors the reactive/deliberative
+split of @sec-fsm and @sec-bt. The robot's engineers implement a small library of
+**skills** — `navigate_to(location)`, `detect(object)`, `pick(object)`,
+`place(location)`, `say(message)` — each a well-tested behaviour or action built with
+the techniques of earlier chapters. The language model never controls a motor
+directly. Instead, given the goal and the skill library, it composes the skills into a
+plan:
+
+```json
+{
+  "plan": [
+    {"skill": "navigate_to", "args": {"location": "living_room"}},
+    {"skill": "detect",      "args": {"object": "cup"}},
+    {"skill": "pick",        "args": {"object": "cup"}},
+    {"skill": "navigate_to", "args": {"location": "kitchen"}},
+    {"skill": "place",       "args": {"location": "counter"}},
+    {"skill": "say",         "args": {"message": "The living room is tidy."}}
+  ]
+}
+```
+
+This is a powerful arrangement. The model contributes exactly what classical planners
+struggle with — common-sense decomposition of vaguely specified goals expressed in
+human terms — while the robot retains exactly what language models cannot provide:
+reliable, verified, physically grounded execution. It is worth situating the pattern
+against the symbolic planners of @sec-bt. A classical planner reasons over formally
+specified preconditions and effects and, given a correct domain model, produces
+provably valid plans; but it requires that formal model and fails on goals outside it.
+An LLM planner requires no formal domain specification and generalizes to novel phrasings,
+but offers no guarantee of correctness. In practice the two are combined: the LLM
+proposes a plan, and a verification layer — or a behaviour tree that wraps each skill
+with precondition checks and recovery branches — enforces validity at execution time.
+
+The relationship to behaviour trees deserves emphasis. The plan above can be executed
+by a behaviour tree in which each step is a node, sequenced in order, with each skill
+node carrying its own condition checks and recovery fallback exactly as in @sec-bt.
+The LLM thus becomes a *generator of behaviour trees* rather than a replacement for
+them: it decides the structure, and the tree provides the robust, reactive execution
+machinery already developed.
+
+## An architecture for connecting an LLM to ROS 2
+
+We can now assemble these ideas into a concrete architecture. The organizing principle
+is that the language model sits *outside* the real-time control loop as an advisory
+component; the deterministic ROS 2 system remains in authority over the robot's
+motion. The flow proceeds through five
+stages. @fig-llm-arch sketches this flow.
+
+```{mermaid}
+%%| label: fig-llm-arch
+%%| fig-cap: "An LLM planner sits outside the real-time control loop, proposing plans that are validated before execution."
+%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '18px'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 65, 'rankSpacing': 60, 'diagramPadding': 24, 'padding': 16, 'useMaxWidth': true}}}%%
+flowchart TD
+  CMD["Command intake"]:::ext --> LLM["LLM planner"]:::ctrl
+  LLM --> PLAN["Structured plan"]:::think
+  PLAN --> VAL["Validation and guardrails"]:::decide
+  VAL --> EXEC["Execution:<br/>behaviours and actions"]:::act
+  EXEC --> ROB["Robot"]:::sense
+  ROB -->|"&nbsp;&nbsp;feedback&nbsp;&nbsp;"| CMD
+  classDef sense fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20,stroke-width:2px;
+  classDef think fill:#E3F2FD,stroke:#1565C0,color:#0D47A1,stroke-width:2px;
+  classDef decide fill:#FFF8E1,stroke:#F9A825,color:#E65100,stroke-width:2px;
+  classDef act fill:#FFE0B2,stroke:#EF6C00,color:#E65100,stroke-width:2px;
+  classDef ctrl fill:#F3E5F5,stroke:#7B1FA2,color:#4A148C,stroke-width:2px;
+  classDef ext fill:#ECEFF1,stroke:#546E7A,color:#263238,stroke-width:2px;
+```
+
+1. **Command intake.** A ROS 2 node receives the user's instruction as text — typed,
+   or transcribed from speech by a separate speech-to-text component.
+2. **Context assembly.** The node gathers the robot's current situation into text: the
+   list of known locations from the map, the objects currently detected
+   (@sec-object-detection), and the robot's pose (@sec-fusion). This grounding context,
+   together with the skill library and the command, forms the prompt.
+3. **Model invocation.** The prompt is sent to the language model. The model returns a
+   structured plan of skills, as in the previous section.
+4. **Validation and guardrails.** Before any skill executes, the plan is checked: is
+   it valid JSON, does every skill name exist in the library, do all referenced
+   locations exist in the map, do all arguments have the right type, and does the plan
+   pass the safety policy? A plan that fails any check is rejected, and the robot asks
+   for clarification rather than acting on a malformed plan.
+5. **Execution.** Each validated skill is dispatched to the corresponding ROS 2 action
+   or behaviour — a `navigate_to` skill sends a goal to the Nav2 action server of
+   @sec-nav2 — and executed with the same monitoring and recovery used throughout the
+   book. Skill outcomes are fed back so that the plan can be halted or replanned on
+   failure.
+
+The following sketch shows the core of the planner node. Detail such as prompt
+construction and the action clients for each skill lives in the companion code; the
+excerpt highlights the structure, in particular that validation stands between the
+model and execution.
+
+```python
+import json
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import String
+
+
+class LLMPlannerNode(Node):
+    """Turns a natural-language command into a validated plan of robot skills."""
+
+    def __init__(self, llm_client, skill_library, world_model, safety_policy):
+        super().__init__("llm_planner")
+        self.llm = llm_client            # wraps the model API or a local model
+        self.skills = skill_library      # {name: skill_executor}
+        self.world = world_model         # known locations, detected objects, pose
+        self.safety = safety_policy      # rules the plan must satisfy
+        self.create_subscription(String, "command", self.on_command, 10)
+
+    def on_command(self, msg):
+        context = self.world.describe()          # ground the model in the robot's state
+        prompt = self.build_prompt(msg.data, list(self.skills), context)
+
+        try:
+            plan = json.loads(self.llm.complete(prompt))["plan"]
+        except (json.JSONDecodeError, KeyError):
+            return self.request_clarification("I could not form a valid plan.")
+
+        ok, reason = self.validate(plan)
+        if not ok:
+            return self.request_clarification(reason)
+
+        self.execute(plan)
+
+    def validate(self, plan):
+        for step in plan:
+            name = step.get("skill")
+            if name not in self.skills:
+                return False, f"Unknown skill: {name}."
+            ok, reason = self.skills[name].check_args(step.get("args", {}), self.world)
+            if not ok:
+                return False, reason
+        return self.safety.approve(plan)        # e.g. no restricted zones, human present
+
+    def execute(self, plan):
+        for step in plan:
+            result = self.skills[step["skill"]].run(step.get("args", {}))
+            if not result.succeeded:
+                self.get_logger().warn(f"Skill {step['skill']} failed; halting plan.")
+                return                          # halt and, optionally, trigger replanning
+```
+
+Two design choices in this sketch are worth naming. First, the model returns a *plan*,
+not a motor command; the mapping from a plan step to physical motion is performed by
+tested skill executors, not by the model. Second, `validate` runs unconditionally
+before `execute`, so no model output reaches an actuator without passing the skill,
+argument, and safety checks. These two choices are what make an unpredictable
+component safe to use in a physical system.
+
+## Limitations and safety
+
+Language models fail in characteristic ways, and a robotics engineer must design for
+those failures rather than assume they will not occur. The physical consequences of a
+mistake are what distinguish this setting from a chatbot: an erroneous sentence is
+harmless, whereas an erroneous action can damage property or injure a person.
+
+**Hallucination.** A model may produce fluent, confident output that is simply false —
+referencing a "charging dock" that does not exist, or inventing a room absent from the
+map. Because the model predicts plausible text rather than retrieving verified fact,
+hallucination is not a bug to be patched but an intrinsic property. The defence is the
+validation layer: every entity the plan references is checked against the robot's
+actual world model, and any reference that cannot be grounded is rejected.
+
+**Ambiguity.** Natural commands are frequently underspecified. "Bring me a cup" when
+several cups are visible, or "go over there" without a resolvable referent, cannot be
+executed safely by guessing. The correct behaviour is for the robot to detect the
+ambiguity and ask a clarifying question rather than act on an arbitrary interpretation.
+
+**Latency and cost.** Invoking a large model, particularly a remote one, takes from
+hundreds of milliseconds to several seconds — far too slow for a control loop, and
+subject to network failure when the model is hosted remotely. This is the structural
+reason the model sits outside the real-time loop: planning is infrequent and can
+tolerate latency, whereas obstacle avoidance and motor control cannot. The reactive
+safety layers of @sec-fsm continue to run at full rate regardless of what the planner
+is doing.
+
+**Non-determinism and prompt sensitivity.** The same command may yield different plans
+on different invocations, and small changes in wording can change behaviour. Testing
+must therefore treat the model as a stochastic component, exercising it over many
+phrasings rather than assuming a single input maps to a single output.
+
+::: {.callout-important title="Guardrails are not optional"}
+The soundness of a language-driven robot rests not on the model being correct but on
+the system being safe *when the model is wrong*. Guardrails must be enforced in
+deterministic code that the model cannot override: a validation layer that rejects
+ungrounded or malformed plans, a safety policy that forbids restricted actions and
+zones, an independent collision-avoidance layer that runs continuously, and a
+human-confirmation step for any high-consequence action. A plan the model proposes is a
+*suggestion*; whether it executes is decided by code you can audit and test.
+:::
+
+A useful mental model is *trust but verify*, or more precisely, *do not trust —
+verify*. The model is treated as an untrusted source of proposals. Everything it
+produces passes through deterministic checks before it affects the world, and the
+low-level safety behaviours of earlier chapters remain the ultimate authority over the
+robot's motion.
+
+## Embodied AI and robot foundation models
+
+The pattern developed above — a language model that reasons over a fixed library of
+hand-built skills — is the pragmatic state of the art, but the research frontier is
+moving toward models that are themselves *embodied*. This section is deliberately
+conceptual: specific models and interfaces in this area change rapidly, and the
+durable understanding is in the ideas rather than in any current tool.
+
+**Embodied AI** is the study of intelligence that arises through a body interacting
+with a physical environment, in contrast to systems that operate only on
+disembodied data. Its central premise is that many aspects of intelligence —
+grounding, physical common sense, cause and effect — are difficult to acquire from
+passive text and images alone, and are learned more naturally by an agent that acts and
+observes the results. A language model grounded through the architecture above is a
+first step; a fully embodied model would learn the grounding itself from experience.
+
+**Robot foundation models** extend the foundation-model idea from text to robot
+behaviour. Rather than a separate perception model, planner, and controller, a single
+large model is trained on large, diverse datasets of robot interaction — often paired
+with language and vision — to map directly from sensor observations and a language
+instruction to actions. Vision-language-action (VLA) models are the prominent instance
+of this direction: they extend a vision-language model with an action output, so that
+the same network that can describe a scene can also produce the motor commands to act
+in it. The aspiration mirrors what happened in language: a single model, pretrained
+broadly, that transfers to many tasks and robots with little task-specific
+engineering.
+
+Where the field is heading, stated at the level of ideas that will outlast particular
+systems: toward greater **generality**, so that one model serves many tasks and
+embodiments rather than one skill each; toward **learned grounding**, so that the
+connection between language and the physical world is acquired from data rather than
+engineered by hand; and toward **scaling laws for robotics**, the open question of
+whether the reliable improvement-with-scale seen in language will hold for embodied
+behaviour, where data is far scarcer and mistakes are physical. For the foreseeable
+future, the disciplined pattern of this chapter — a capable but fallible model
+proposing, and verified deterministic code disposing — remains the responsible way to
+put language at the centre of a robot.
+
+## Hands-on project: a conversational robot
+
+This project builds a conversational robot that accepts a natural-language command,
+plans with a language model, and executes a navigation or fetch task under a safety
+guardrail. It integrates the perception of Part III, the navigation of @sec-nav2, and
+the decision-making of @sec-bt under a language interface, and it is the direct
+precursor to the capstone of @sec-capstone. Companion code and skill implementations
+are in `code/ch16-llm/`.
+
+Build the system in stages, testing each before adding the next.
+
+1. **Skill library.** Implement a small set of grounded skills as ROS 2 actions or
+   behaviours: at minimum `navigate_to(location)` wrapping the Nav2 client from
+   @sec-nav2, `detect(object)` wrapping the detector from @sec-object-detection, and
+   `say(message)`. Give each a well-defined argument check.
+2. **World model.** Maintain a node that publishes the robot's current context: the
+   named locations in the map, the objects currently detected, and the robot's pose.
+   This is the grounding the planner will condition on.
+3. **Command intake.** Provide a typed-text interface first. Optionally add
+   speech-to-text so the command can be spoken; keep transcription separate from
+   planning so each can be tested alone.
+4. **Planner node.** Build the `LLMPlannerNode` above. Construct a prompt that states
+   the goal, lists the available skills with their argument types, and includes the
+   world context, and instruct the model to return only a JSON plan of skills.
+5. **Validation and guardrail.** Before executing, verify the plan is well-formed,
+   that every skill and location exists, and that it satisfies a safety policy — for
+   example, refusing to enter a location marked restricted, and requiring explicit
+   confirmation before any action near a detected person.
+6. **Execution and feedback.** Execute the plan step by step, reporting progress via
+   `say`, halting on any skill failure, and asking a clarifying question whenever the
+   command is ambiguous or the plan is rejected.
+
+Demonstrate the robot completing a multi-step spoken command such as "go to the
+kitchen and tell me if you see a cup," and demonstrate that it *refuses* an ungrounded
+or unsafe command — for instance, one naming a room absent from the map — rather than
+acting on it.
+
+## Exercises
+
+1. ⭐ Extend the robot's repertoire by prompting alone: without changing any code, add support for a new compound command by adjusting only the skill descriptions and instructions in the prompt, and report which new commands now succeed.
+2. ⭐⭐ Implement a guardrail that blocks unsafe or ambiguous instructions. It should detect when a referenced object or location cannot be grounded in the world model, or when a command admits more than one interpretation, and respond with a specific clarifying question rather than executing.
+3. ⭐⭐ Measure the model as a stochastic component: issue the same ten commands ten times each, record how often the generated plan is valid and correct, and discuss the sources of variation and their implications for testing.
+4. ⭐⭐⭐ Combine a VLM detection with an LLM plan end to end: use a vision-language model to ground an open-vocabulary phrase ("the red mug next to the laptop") to an object in the camera image, feed the grounded result into the LLM planner, and have the robot navigate to and report on the object. Analyse the failure modes introduced at each stage and how your guardrails contain them.
+
+## Summary
+
+Large language models are next-token predictors trained on vast text corpora; their
+breadth of competence is an emergent by-product of that objective, not evidence of
+understanding or intent. Vision-language models extend this to images, enabling
+open-vocabulary perception that complements the fixed-vocabulary detectors of
+@sec-object-detection. Used in a robot, these models must be *grounded* — their
+symbols connected to the robot's real sensors, actuators, and world representations.
+The most effective pattern is LLM-as-planner: the model decomposes a natural-language
+goal into an ordered plan drawn from a fixed library of tested skills, which
+behaviour trees (@sec-bt) then execute robustly. A sound architecture keeps the model
+outside the real-time loop, converts its output into a validated structured plan, and
+places deterministic guardrails between the model and every actuator, because the
+system must remain safe precisely when the model is wrong. Beyond this pragmatic
+pattern, the field is moving toward embodied AI and robot foundation models that learn
+grounding and action directly from experience — a promising direction in which the
+discipline of proposing-and-verifying remains essential.
+
+**Key terms:** large language model, token, pretraining, emergent capability,
+transformer, prompt, vision-language model, open-vocabulary perception, grounding,
+LLM-as-planner, skill library, guardrail, hallucination, embodied AI, robot
+foundation model, vision-language-action model.

@@ -1,0 +1,29 @@
+# References {.unnumbered}
+
+The books and resources below informed this book's scope and are recommended for
+readers who want to go deeper. Full citations are in the bibliography.
+
+## Robotics + ROS 2 + AI (closest in spirit)
+
+- Govers, *Artificial Intelligence for Robotics*, 2nd ed. [@govers2024ai]
+- Joseph & Cacace, *Mastering ROS 2 for Robotics Programming*, 4th ed. [@joseph2025mastering]
+- Cacace, *Ultimate Robotics Programming with ROS 2 and Python* [@cacace2024ultimate]
+
+## ROS 2 fundamentals
+
+- Martín Rico, *A Concise Introduction to Robot Programming with ROS 2*, 2nd ed. [@martin2025concise]
+- *ROS 2 from Scratch* [@ros2fromscratch]
+- Official ROS 2 documentation [@ros2docs]
+
+## AI-first / frontier robotics
+
+- Imran & Gopalakrishnan, *AI for Robotics: Toward Embodied and General Intelligence in the Physical World* [@imran2025aiforrobotics]
+
+## Foundational academic texts
+
+- Corke, *Robotics, Vision and Control: Fundamental Algorithms in Python*, 3rd ed. [@corke2023rvc]
+- Thrun, Burgard & Fox, *Probabilistic Robotics* [@thrun2005probabilistic]
+- Murphy, *Introduction to AI Robotics*, 2nd ed. [@murphy2019introduction]
+
+::: {#refs}
+:::

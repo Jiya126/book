@@ -1,0 +1,41 @@
+/* Custom styling for the HTML book */
+
+.callout-tip {
+  border-left-color: #2a9d8f;
+}
+
+pre code {
+  font-size: 0.9em;
+}
+
+h1, h2, h3 {
+  font-weight: 600;
+}
+
+/* ---- Mermaid diagram polish (applies to every diagram in the book) ---- */
+
+/* Edge labels are the small boxes that sit on the arrows (e.g. "new
+   observations"). Give the text room to breathe inside the box and lift it
+   clear of the arrow line. */
+.edgeLabel,
+.edgeLabel p,
+span.edgeLabel {
+  padding: 4px 9px !important;
+  border-radius: 5px;
+  line-height: 1.35 !important;
+}
+
+.edgeLabel p {
+  margin: 0 !important;
+}
+
+/* A little vertical air between an edge label and its arrow. */
+.edgeLabels .edgeLabel {
+  display: inline-block;
+}
+
+/* Keep node label text comfortably inside the coloured boxes. */
+.nodeLabel,
+.cluster-label {
+  line-height: 1.35;
+}

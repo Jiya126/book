@@ -1,0 +1,295 @@
+# Deep Learning for Perception: Object Detection {#sec-object-detection}
+
+::: {.callout-tip title="Learning objectives"}
+By the end of this chapter you will be able to:
+
+- Explain, at an intuitive level, what a neural network learns and why depth helps.
+- Describe how convolutional neural networks exploit the structure of images.
+- Use pretrained models and transfer learning rather than training from scratch.
+- Run a YOLO object detector — producing bounding boxes, classes, and confidences — inside a ROS 2 node.
+- Reason about the latency–accuracy trade-off, and recover an object's 3D position from a 2D detection using depth.
+:::
+
+## Introduction
+
+The classical vision of @sec-cv answers geometric questions — *where* is the coloured
+region, *where* is the edge — but it does not answer the semantic question *what is this?*
+A colour threshold that isolates a red region cannot tell a red ball from a red chair; it
+has no concept of either. Recognizing object *categories* in the enormous variety of
+appearances they present is precisely the problem at which hand-written rules fail and
+*learned* models succeed.
+
+This chapter introduces the learned approach to perception, culminating in **object
+detection**: locating and naming every object of interest in an image. The treatment is
+deliberately intuitive. The mathematics of training neural networks belongs to
+@sec-ml-foundations; here the goal is a working understanding sufficient to *use* a
+modern detector correctly inside a robot, to interpret its outputs, and to reason about
+the engineering trade-offs its deployment forces. As throughout the book, the detector
+runs as a ROS 2 node on our simulated robot, publishing what it sees for downstream
+behaviours to consume.
+
+## Neural networks, intuitively
+
+A **neural network** is a function that maps an input (here, an image) to an output (here,
+a set of detected objects) through a sequence of simple, tunable steps. Each step
+consists of many small units — *neurons* — that each compute a weighted sum of their
+inputs and pass the result through a simple nonlinear function. The *weights* are the
+adjustable numbers of the network; a large modern network has millions or billions of
+them.
+
+What makes the network useful is that the weights are not written by a programmer but
+**learned from examples**. During *training*, the network is shown many inputs whose
+correct outputs are known, its predictions are compared to those correct answers, and the
+weights are nudged to reduce the error. Repeated over a large dataset, this process
+settles the weights into values that produce good predictions — including, crucially, on
+inputs the network never saw during training. The programmer supplies the architecture
+and the data; the specific computation is discovered by the training process.
+
+::: {.callout-note title="Definition"}
+A **neural network** is a composition of many simple parameterized functions whose
+parameters (weights) are learned from labelled examples so that the composition approximates
+a desired input–output mapping.
+:::
+
+### Why depth helps
+
+A *deep* network is one with many layers stacked in sequence, each transforming the
+output of the layer before it. Depth matters because it lets the network build a
+**hierarchy of representations**. Early layers, seeing raw pixels, learn to detect simple
+local patterns — edges, corners, patches of colour. Middle layers combine those into parts
+— textures, contours, the corner of an eye. Later layers combine parts into whole objects
+— a face, a wheel, a chair.
+
+This hierarchy is powerful for two reasons. First, it is *compositional*, matching the way
+the visual world is itself built from parts. Second, it is *learned rather than designed*:
+the features that a human vision engineer would have had to invent by hand — and, before
+deep learning, did invent, laboriously and with limited success — instead emerge
+automatically from data. Depth is what allows a network to progress from pixels to
+meaning without a human specifying the intermediate steps.
+
+## Convolutional neural networks at a glance
+
+A naive network that connected every pixel to every neuron in the next layer would be
+hopelessly large and would ignore an essential fact about images: a cat is a cat whether
+it appears in the top-left or the bottom-right of the frame. **Convolutional neural
+networks (CNNs)** are built around this fact.
+
+The core operation is **convolution**: a small array of weights, a *filter* or *kernel*,
+is slid across the image, and at each position it computes a weighted sum of the pixels
+beneath it, producing a *feature map* that records where the pattern the filter responds
+to appears. This is, notably, the same sliding-kernel operation as the Gaussian blur and
+Canny gradients of @sec-cv — the decisive difference is that in a CNN the kernel weights
+are *learned*, not fixed in advance.
+
+Two properties make convolution ideal for images. Because the same filter is applied at
+every location, the network needs far fewer weights than a fully connected one, and it
+detects a pattern *wherever* it occurs — a property called *translation equivariance*.
+Stacking convolutional layers, interleaved with downsampling that shrinks the feature maps,
+produces exactly the pixels-to-parts-to-objects hierarchy described above.
+
+::: {.callout-note title="Definition"}
+A **convolutional neural network (CNN)** is a neural network built primarily from
+convolutional layers, which apply learned filters across the image to produce feature maps.
+CNNs are the standard architecture for image perception because they exploit the spatial
+structure and translation invariance of images.
+:::
+
+## Using pretrained models
+
+Training a capable CNN from scratch requires a large labelled dataset and substantial
+computation — resources far beyond a laptop and unnecessary for most robotics work. The
+practical path is to reuse a model that others have already trained.
+
+A **pretrained model** is a network whose weights have already been learned on a large,
+general dataset — for object recognition, typically datasets of millions of labelled images
+across hundreds of everyday categories. Public collections of such models, *model zoos*,
+make them freely available. Because the hierarchy of features a CNN learns — edges,
+textures, shapes — is largely general across visual tasks, a model trained on a broad
+dataset already contains most of what any new vision task needs.
+
+::: {.callout-note title="Definition"}
+**Transfer learning** is the practice of taking a model trained on one task and adapting
+it to a related task, typically by keeping its learned feature layers and retraining only
+a small final portion on a modest amount of task-specific data.
+:::
+
+::: {.callout-tip title="Why this matters"}
+Transfer learning is what makes deep perception feasible for a student or a small team. A
+detector that would cost enormous resources to train from zero can be adapted to a new set
+of objects with a few hundred labelled images and an afternoon of computation — or used
+as-is when its categories already suffice, as they do for this chapter's project. The
+default assumption in applied robotics is to start from a pretrained model, never a blank
+one.
+:::
+
+## Object detection with YOLO
+
+*Classification* answers "what is the single main object in this image?" *Object
+detection* answers the harder and more useful question "what objects are present, and
+where is each one?" Its output for a frame is a list of **detections**, each consisting of:
+
+- a **bounding box**, the rectangle enclosing the object, given by pixel coordinates;
+- a **class label**, the predicted category (person, chair, bottle, …);
+- a **confidence score** in $[0, 1]$, the model's estimated probability that the detection
+  is correct.
+
+**YOLO** — "You Only Look Once" — is a family of detectors designed for speed. Its defining
+idea is to treat detection as a *single* pass of one network over the whole image, which
+directly predicts all boxes and class scores at once. This is far faster than older
+detectors that scanned an image region by region, and that speed is exactly what makes
+YOLO suitable for a robot that must perceive in real time.
+
+Because many candidate boxes may cover the same object, a detector applies
+*non-maximum suppression* as a final step: overlapping boxes for the same class are
+collapsed to the single most confident one. And because every detection carries a
+confidence, the application chooses a threshold below which detections are discarded — a
+choice that directly trades missed objects against false alarms.
+
+Modern YOLO implementations expose a simple interface. Loading a pretrained model and
+running it on an image takes only a few lines:
+
+```python
+from ultralytics import YOLO
+
+model = YOLO("yolov8n.pt")           # a small pretrained model
+results = model(frame)               # run inference on one BGR frame
+
+for box in results[0].boxes:
+    x1, y1, x2, y2 = box.xyxy[0].tolist()   # corner pixel coordinates
+    cls = int(box.cls[0])                   # class index
+    conf = float(box.conf[0])               # confidence in [0, 1]
+    label = model.names[cls]                # human-readable class name
+```
+
+## Detection inside ROS 2
+
+Wrapping the detector as a ROS 2 node follows exactly the perception pipeline of @sec-cv:
+sense, preprocess, detect, publish. The only change is that the *detect* stage now invokes
+a neural network instead of a colour threshold. The node subscribes to the camera topic,
+converts the message with `cv_bridge`, runs inference, and publishes the detections in a
+structured message — commonly `vision_msgs/msg/Detection2DArray` — so that behaviour nodes
+can consume them without touching the image.
+
+```python
+class DetectorNode(Node):
+    def __init__(self):
+        super().__init__("detector_node")
+        self.bridge = CvBridge()
+        self.model = YOLO("yolov8n.pt")
+        self.conf_threshold = 0.5
+        self.sub = self.create_subscription(
+            Image, "/camera/image_raw", self.on_image, 10
+        )
+        self.pub = self.create_publisher(Detection2DArray, "/detections", 10)
+
+    def on_image(self, msg):
+        frame = self.bridge.imgmsg_to_cv2(msg, "bgr8")
+        results = self.model(frame, verbose=False)
+        out = Detection2DArray(header=msg.header)   # preserve stamp and frame
+        for box in results[0].boxes:
+            conf = float(box.conf[0])
+            if conf < self.conf_threshold:
+                continue
+            out.detections.append(self.to_detection(box, conf))
+        self.pub.publish(out)
+```
+
+Two engineering points recur in every deep-perception node. First, the detector must run
+without blocking the rest of the node; heavy inference is often placed on a separate
+callback or timer so that image callbacks are not starved. Second, the output message
+*inherits the header* of the input image (`Detection2DArray(header=msg.header)`). This preserves the
+timestamp and coordinate frame, which downstream consumers and the transform system of
+@sec-sim rely on to know *when* and *relative to what* the detection was made.
+
+## The latency–accuracy trade-off
+
+A robot perceives in order to act, and it must act in time. This makes **latency** — the
+delay between capturing a frame and producing its detections — a first-class concern
+alongside **accuracy**. The two are in tension, and managing that tension is central to
+deploying deep perception on a robot.
+
+Larger networks and higher input resolutions generally detect more accurately, because
+they have more capacity and more pixels to work with, but they take longer to run. A
+detector that is highly accurate but produces results at two frames per second may be
+useless to a robot moving through a changing scene: by the time it reports an obstacle, the
+robot has already reached it. A faster, slightly less accurate detector that keeps pace
+with the robot's motion is frequently the better engineering choice.
+
+::: {.callout-important title="Perception must keep pace with action"}
+The right detector is not the most accurate one but the one whose accuracy is *sufficient*
+at a latency the control loop can tolerate. The principal levers are model size (YOLO
+ships in graduated sizes, from "nano" to "extra-large"), input resolution, and hardware
+acceleration. When a robot behaves sluggishly or reacts late, the sense–think–act loop of
+@sec-what-is-a-robot localizes the fault: an accurate estimate that arrives too late is a
+*latency* failure, not an accuracy one, and is diagnosed and fixed differently.
+:::
+
+## Depth and 3D perception basics
+
+A bounding box locates an object in the *image* — a 2D region of pixels. To act on the
+object, a robot usually needs its position in the *world*: how far ahead, how far to the
+side. Recovering that third dimension requires depth information the single colour image
+does not contain.
+
+The common source is a **depth camera** (an RGB-D sensor), which pairs each colour frame
+with a *depth image* in which every pixel stores the distance to the nearest surface
+along that ray. Given a detection, the robot reads the depth $Z$ at the box's centre and
+then uses the camera intrinsics $K$ from @sec-cv to convert the 2D pixel and its depth into
+a 3D point in the camera frame:
+
+$$
+X = \frac{(u - c_x)\, Z}{f_x}, \qquad
+Y = \frac{(v - c_y)\, Z}{f_y}, \qquad Z = Z,
+$$
+
+where $(u, v)$ is the box centre in pixels. This inverts the projection: the detection's
+direction comes from the pixel and the intrinsics, and the depth supplies the scale, fixing
+the point in space. Transformed through the TF tree into the robot's base frame, the result
+is the object's position in terms the navigation and behaviour layers can act on — the point
+at which a semantic detection becomes a geometric target. This is exactly the input the
+fusion of @sec-fusion and the navigation of @sec-nav2 build upon.
+
+## Hands-on project: object-detecting robot
+
+The objective is to give the simulated robot semantic perception: a ROS 2 node that
+detects and labels objects in its camera feed and publishes them for downstream use.
+Companion code and launch files are in `code/ch08-detection/`.
+
+Build a detector node on the skeleton above. It subscribes to `/camera/image_raw`, runs a
+pretrained YOLO model on each frame, filters detections by a confidence threshold, and
+publishes a `Detection2DArray` on `/detections`, taking care to copy the image header so
+that each detection carries the correct timestamp and frame. In parallel, publish an
+annotated debug image — the frame with boxes, labels, and confidences drawn — on a topic
+that can be viewed live in RViz, so the detector's behaviour is directly observable.
+
+Populate a simple simulated scene with a few recognizable objects, drive the robot past
+them, and confirm that detections appear with sensible boxes and stable labels. The third
+exercise then closes the loop by connecting the detections to a behaviour, which is the true
+purpose of perception: not to describe the scene but to change what the robot does. If a
+depth camera is available in the simulation, extend the node to attach a 3D position to
+each detection using the projection above.
+
+## Exercises
+
+1. ⭐ Swap in a different pretrained model — a larger or smaller YOLO variant — and compare its detections with the original on the same scene. Report differences in which objects are found, in confidence scores, and in per-frame run time.
+2. ⭐⭐ Benchmark latency versus accuracy at two input resolutions. Measure the mean inference time per frame at each resolution and describe, in terms of the trade-off, which setting you would choose for a robot moving at walking speed and why.
+3. ⭐⭐⭐ Feed detections into a behaviour. Subscribe to `/detections` from a behaviour node and make the robot respond to a chosen class — for example, stopping when a person is detected above a confidence threshold and resuming when the person is gone. Discuss how the confidence threshold and detection latency affect the safety and responsiveness of the behaviour.
+
+## Summary
+
+Learned perception succeeds where hand-written rules fail at the semantic question of
+*what* an object is. A neural network learns its computation from labelled examples by
+adjusting weights to reduce prediction error, and depth lets it build a hierarchy of
+representations from pixels to parts to objects. Convolutional neural networks specialize
+this to images by sliding learned filters across the frame, exploiting spatial structure
+and translation invariance. In practice one does not train from scratch but adapts a
+pretrained model through transfer learning. Object detection, exemplified by the
+single-pass YOLO family, outputs for each frame a list of bounding boxes with class labels
+and confidence scores, which a ROS 2 node publishes for downstream behaviours. Deploying
+such a detector on a robot means managing the latency–accuracy trade-off so that perception
+keeps pace with action, and, where a depth camera is available, back-projecting a 2D box to
+a 3D position turns a semantic detection into a geometric target for navigation and control.
+
+**Key terms:** neural network, weights, training, depth, convolution, feature map, CNN,
+pretrained model, transfer learning, object detection, bounding box, class, confidence,
+YOLO, inference, latency, accuracy, depth camera, back-projection.

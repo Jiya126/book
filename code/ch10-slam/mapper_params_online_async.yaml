@@ -1,0 +1,29 @@
+# slam_toolbox parameters for the laptop simulation (online asynchronous mode).
+# Pass with: slam_params_file:=$PWD/mapper_params_online_async.yaml
+# These values favor stable mapping on a small indoor world; see the Chapter 10
+# exercises for the loop-closure parameters worth tuning.
+slam_toolbox:
+  ros__parameters:
+    use_sim_time: true
+
+    # Frames and topics
+    odom_frame: odom
+    map_frame: map
+    base_frame: base_link
+    scan_topic: /scan
+    mode: mapping
+
+    # Rates
+    map_update_interval: 2.0          # seconds between published map updates
+    resolution: 0.05                  # metres per cell
+    max_laser_range: 12.0             # metres; match the simulated sensor
+
+    # Scan matching: only integrate a scan after meaningful motion, so the
+    # robot must move a little before a new keyframe is added to the graph.
+    minimum_travel_distance: 0.2      # metres
+    minimum_travel_heading: 0.2       # radians
+
+    # Loop closure (the parameters explored in Exercise 4)
+    do_loop_closing: true
+    loop_search_maximum_distance: 3.0 # metres; how far back to look for a match
+    loop_match_minimum_response_fine: 0.45  # minimum score to accept a closure

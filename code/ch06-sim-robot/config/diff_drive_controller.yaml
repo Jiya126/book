@@ -1,0 +1,56 @@
+# Chapter 6 - ros2_control configuration for the differential-drive robot.
+#
+# Two controllers are loaded into the controller_manager:
+#   * joint_state_broadcaster - publishes wheel positions/velocities to
+#     /joint_states so robot_state_publisher and TF2 reflect the true state.
+#   * diff_drive_controller   - subscribes to Twist velocity commands on
+#     cmd_vel, computes per-wheel speeds from the wheel geometry, and publishes
+#     odometry plus the odom->base_link transform.
+#
+# Keep wheel_separation and wheel_radius consistent with diffbot.urdf.xacro.
+
+controller_manager:
+  ros__parameters:
+    update_rate: 50  # Hz
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    diff_drive_controller:
+      type: diff_drive_controller/DiffDriveController
+
+diff_drive_controller:
+  ros__parameters:
+    left_wheel_names: ["left_wheel_joint"]
+    right_wheel_names: ["right_wheel_joint"]
+
+    # Must match the URDF geometry.
+    wheel_separation: 0.34
+    wheel_radius: 0.05
+
+    # Command and reference frames.
+    base_frame_id: base_link
+    odom_frame_id: odom
+
+    # Publish the odom->base_link transform on /tf.
+    enable_odom_tf: true
+    open_loop: false
+
+    # Velocity command topic is cmd_vel; accept plain geometry_msgs/Twist so
+    # teleop_twist_keyboard works out of the box.
+    use_stamped_vel: false
+
+    publish_rate: 50.0  # Hz
+
+    # Simple safety limits on the commanded body velocities.
+    linear.x.has_velocity_limits: true
+    linear.x.max_velocity: 0.6       # m/s
+    linear.x.min_velocity: -0.6
+    linear.x.has_acceleration_limits: true
+    linear.x.max_acceleration: 1.0   # m/s^2
+
+    angular.z.has_velocity_limits: true
+    angular.z.max_velocity: 1.5      # rad/s
+    angular.z.min_velocity: -1.5
+    angular.z.has_acceleration_limits: true
+    angular.z.max_acceleration: 2.0  # rad/s^2

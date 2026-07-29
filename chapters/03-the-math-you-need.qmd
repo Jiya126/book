@@ -1,0 +1,439 @@
+# The Math You Actually Need {#sec-math}
+
+::: {.callout-tip title="Learning objectives"}
+By the end of this chapter you will be able to:
+
+- Explain why every spatial quantity in robotics is meaningful only relative to a named coordinate frame.
+- Construct rotation matrices in 2D and 3D, and relate them to Euler angles and quaternions.
+- Assemble homogeneous transformation matrices and compose them in the correct order to change a point's frame of reference.
+- State why a robot must reason under uncertainty, and use random variables, distributions, and expectation to describe noisy measurements.
+- Recall the specific linear-algebra and calculus results the remainder of the book depends on.
+:::
+
+## Introduction
+
+Robotics is, to a large extent, applied geometry and applied probability. A robot must
+answer two kinds of question continually: *where is something* — the wheel, the
+obstacle, the goal — and *how certain am I* of that answer. The first is a question of
+coordinate frames and transformations; the second is a question of probability. This
+chapter develops exactly the mathematics needed to pose and answer both, and no more.
+
+The treatment is deliberately narrow. The aim is not a survey of linear algebra,
+geometry, and statistics but a working command of the specific tools this book uses:
+rotation and transformation matrices to move points between frames, and elementary
+probability to describe the noise established as unavoidable in @sec-anatomy. Each
+result is developed with enough rigour to be trusted and enough explanation to be
+learned, assuming only first-year calculus and linear algebra. Where a topic has depth
+beyond the book's needs — the group structure of rotations, the full theory of
+quaternions — the chapter indicates the direction without pursuing it.
+
+A note on why this matters before the mechanics begin. The single most common class of
+bug in robotics software is the *frame error*: computing with two quantities expressed
+in different coordinate frames as though they shared one. Such bugs rarely announce
+themselves; the program runs and produces plausible but wrong numbers. The discipline
+this chapter instils — never writing a coordinate without knowing its frame — is the
+antidote, and it repays the effort in every subsequent chapter.
+
+## Coordinate frames
+
+A **coordinate frame** is a reference system — an origin and a set of axes — against
+which positions and orientations are measured. A bare triple of numbers such as
+$(2, 0, 0)$ is meaningless in isolation; it acquires meaning only when the frame it is
+expressed in is named. The point "two metres ahead of the robot" and the point "two
+metres east of the room's corner" may both be written $(2, 0, 0)$, yet they are
+different physical locations because they are stated in different frames.
+
+Three frames recur throughout the book.
+
+- The **world frame** (also called the map or global frame) is fixed to the
+  environment. Its origin is an arbitrary but permanent reference point — a corner of
+  the room, the robot's starting pose — and it does not move. Positions in the world
+  frame are absolute.
+- The **robot frame** (or body or base frame) is attached to the robot and moves with
+  it. Conventionally its origin sits at the centre of the robot's base, its $x$-axis
+  points forward, its $y$-axis to the left, and its $z$-axis up. A point expressed in
+  this frame answers "where is this relative to me, right now."
+- A **sensor frame** is attached to a particular sensor — a camera or LiDAR — mounted
+  at some fixed offset and orientation on the robot. A LiDAR reports the distances it
+  measures in its own frame, because that is where the measurement physically
+  originates.
+
+::: {.callout-note title="Definition"}
+A **coordinate frame** is a choice of origin and orthonormal axes with respect to which
+the coordinates of points and the components of vectors are expressed. A **pose** is the
+combination of a frame's position and orientation relative to another frame.
+:::
+
+The recurring computational problem follows immediately. A LiDAR detects an obstacle
+and reports its location in the *sensor* frame. To avoid the obstacle, the planner needs
+that location in the *robot* frame; to remember it on a map, the system needs it in the
+*world* frame. The obstacle has not moved — only its description changes with the frame.
+Converting a point's coordinates from one frame to another is called applying a
+**transformation**, and the rest of this chapter builds the machinery to do so. We adopt
+a notation that keeps frames explicit: $\mathbf{p}^{A}$ denotes the point $\mathbf{p}$
+expressed in frame $A$, and $T^{A}_{B}$ denotes the transformation that converts
+coordinates from frame $B$ into frame $A$.
+
+::: {.callout-important title="Every coordinate carries a frame"}
+Treat a coordinate without a named frame as an incomplete quantity, in the same way a
+physical measurement without units is incomplete. Adopting a notation that records the
+frame of every point and every transformation — as $\mathbf{p}^{A}$ and $T^{A}_{B}$ do —
+turns frame errors from silent numerical mistakes into visible mismatches, because the
+frame labels of a valid composition must line up.
+:::
+
+## Rotations
+
+A transformation between frames combines a *rotation*, which accounts for the axes
+pointing in different directions, and a *translation*, which accounts for the origins
+sitting in different places. Rotation is the subtler of the two, so we treat it first.
+
+### Rotation in two dimensions
+
+Consider two frames sharing an origin, with frame $B$ rotated by an angle $\theta$
+relative to frame $A$. A point with coordinates $(x, y)$ in frame $B$ has coordinates in
+frame $A$ given by
+
+$$
+\begin{bmatrix} x' \\ y' \end{bmatrix}
+=
+\begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}
+\begin{bmatrix} x \\ y \end{bmatrix}.
+$$
+
+The $2 \times 2$ matrix is the **rotation matrix** $R(\theta)$. Its columns have a
+concrete meaning worth internalizing: the first column, $(\cos\theta, \sin\theta)$, is
+where frame $B$'s $x$-axis points when expressed in frame $A$, and the second column is
+where $B$'s $y$-axis points. A rotation matrix is, quite literally, a record of where the
+rotated frame's axes lie in the original frame.
+
+Two properties characterize rotation matrices and will be used repeatedly. First, the
+columns are mutually perpendicular unit vectors — the matrix is *orthonormal* — which is
+expressed compactly as $R^{\top} R = I$. Second, and as a consequence, the inverse
+rotation is simply the transpose:
+
+$$
+R(\theta)^{-1} = R(\theta)^{\top} = R(-\theta).
+$$
+
+This is a computational gift. Undoing a rotation never requires the general, costly, and
+numerically delicate procedure of matrix inversion; transposing suffices, which is both
+faster and exact.
+
+### Rotation in three dimensions
+
+In three dimensions a rotation is described by a $3 \times 3$ orthonormal matrix with the
+same defining property, $R^{\top}R = I$ and $R^{-1} = R^{\top}$. The elementary
+rotations about the three coordinate axes generalize the 2D case; rotation by $\theta$
+about the $z$-axis, for example, leaves the $z$-coordinate fixed and rotates the other
+two:
+
+$$
+R_z(\theta) =
+\begin{bmatrix}
+\cos\theta & -\sin\theta & 0 \\
+\sin\theta & \cos\theta & 0 \\
+0 & 0 & 1
+\end{bmatrix}.
+$$
+
+Rotations about the $x$- and $y$-axes have analogous forms. A general 3D rotation is a
+product of such elementary rotations, and here a subtlety appears that has no
+counterpart in the plane: **3D rotations do not commute**. Rotating about $x$ and then
+about $y$ leaves an object in a different orientation than rotating about $y$ and then
+about $x$. Mathematically this is the statement that matrix multiplication is not
+commutative, $R_x R_y \neq R_y R_x$; physically it is easily confirmed by rotating a book
+through two right angles in the two orders. This non-commutativity is the root of much of
+the difficulty in representing 3D orientation, and it motivates the alternatives that
+follow.
+
+### Euler angles and quaternions at a glance
+
+A full $3 \times 3$ matrix uses nine numbers to describe an orientation that has only
+three degrees of freedom, so more compact representations are attractive.
+
+**Euler angles** describe an orientation as three successive rotations about specified
+axes, commonly named *roll*, *pitch*, and *yaw* (rotation about the forward, sideways,
+and vertical axes). They are intuitive and appear constantly in user-facing contexts.
+They carry two liabilities. Because rotations do not commute, the three angles mean
+nothing without a stated convention for the order in which they are applied, and
+conventions differ between fields and software. More seriously, certain orientations
+suffer *gimbal lock*, a configuration in which two of the three axes align and one degree
+of freedom is lost, making the representation locally degenerate.
+
+**Quaternions** represent an orientation as a four-number object, one real and three
+imaginary components, subject to a unit-length constraint. The extra number relative to
+Euler angles buys freedom from gimbal lock and a numerically stable, efficient way to
+compose and interpolate rotations, which is why quaternions are the internal
+representation of orientation in most robotics software, ROS 2 included. Their cost is
+interpretability: a quaternion's four components have no direct geometric reading. For
+the purposes of this book it is enough to recognize a quaternion when it appears — for
+instance in a ROS 2 orientation message — to know that it encodes a 3D rotation free of
+gimbal lock, and to convert it to a rotation matrix or Euler angles with a library
+function when a human-readable form is needed.
+
+| Representation | Numbers | Strengths | Weaknesses |
+| --- | --- | --- | --- |
+| Rotation matrix | 9 | Direct to apply; composes by multiplication | Redundant; drifts from orthonormality |
+| Euler angles | 3 | Intuitive, human-readable | Order-dependent; gimbal lock |
+| Quaternion | 4 | Compact, stable, no gimbal lock | Not directly interpretable |
+
+## Homogeneous transformations
+
+Rotation alone assumes the two frames share an origin. In general they do not: the robot
+frame's origin sits at the robot, displaced from the world frame's origin. A change of
+frame therefore requires a rotation $R$ *and* a translation $\mathbf{t}$, the vector from
+one origin to the other. Expressing a point $\mathbf{p}^{B}$ in frame $A$ takes the form
+
+$$
+\mathbf{p}^{A} = R^{A}_{B}\,\mathbf{p}^{B} + \mathbf{t}^{A}_{B}.
+$$
+
+Carrying a rotation and a translation as two separate objects, and remembering to
+multiply by one and add the other in the right order, is error-prone — especially when
+several transformations are chained. A single algebraic device eliminates the bookkeeping.
+
+::: {.callout-note title="Definition"}
+A **homogeneous transformation matrix** represents a rotation and a translation together
+as one $4 \times 4$ matrix acting on points augmented with a fourth coordinate equal to 1:
+$$
+T^{A}_{B} =
+\begin{bmatrix} R^{A}_{B} & \mathbf{t}^{A}_{B} \\ \mathbf{0}^{\top} & 1 \end{bmatrix},
+\qquad
+\begin{bmatrix} \mathbf{p}^{A} \\ 1 \end{bmatrix}
+=
+T^{A}_{B}
+\begin{bmatrix} \mathbf{p}^{B} \\ 1 \end{bmatrix}.
+$$
+:::
+
+Appending a 1 to each point — using *homogeneous coordinates* — is the trick that makes
+this work. Multiplying the augmented point by the $4\times4$ matrix reproduces exactly
+$R\mathbf{p} + \mathbf{t}$ in the first three rows, folding the rotation and the
+translation into a single matrix multiplication. In two dimensions the same construction
+uses a $3\times3$ matrix built from a $2\times2$ rotation and a two-vector translation;
+the running project uses the 2D form, since a ground robot on a flat floor has a planar
+pose.
+
+The decisive advantage of this representation is **composition**. Suppose the transform
+from the sensor frame to the robot frame is $T^{R}_{S}$ and the transform from the robot
+frame to the world frame is $T^{W}_{R}$. The transform from the sensor frame directly to
+the world frame is their product:
+
+$$
+T^{W}_{S} = T^{W}_{R}\, T^{R}_{S}.
+$$
+
+A chain of frames collapses into a single matrix by multiplication, and the frame labels
+provide a built-in check: the inner labels ($R$ and $R$) must match, and the result
+carries the outer labels ($W$ and $S$). This is precisely how a robot converts a LiDAR
+reading in the sensor frame into a world-frame map coordinate — it composes the fixed
+sensor-to-robot mount transform with the current robot-to-world pose. ROS 2 automates
+exactly this bookkeeping through its transform system (@sec-ros2-comms).
+
+::: {.callout-important title="Order matters"}
+Because the underlying rotations do not commute, transformation composition does not
+commute: $T^{W}_{R}\,T^{R}_{S} \neq T^{R}_{S}\,T^{W}_{R}$ in general, and the second
+product is not even a valid frame chain. Transforms compose right-to-left, each matrix
+converting *into* the frame the next one expects, and reversing the order produces a
+result that is either wrong or meaningless. When a transform pipeline yields a point in
+an impossible location, an inverted composition order is the first suspect.
+:::
+
+Inverting a transform — converting from frame $A$ back to frame $B$ — has a tidy closed
+form that avoids general $4\times4$ inversion, exploiting the fact that a rotation's
+inverse is its transpose:
+
+$$
+\left(T^{A}_{B}\right)^{-1} = T^{B}_{A} =
+\begin{bmatrix} R^{\top} & -R^{\top}\mathbf{t} \\ \mathbf{0}^{\top} & 1 \end{bmatrix}.
+$$
+
+### A worked example
+
+Let frame $B$ be rotated by $\theta = 90°$ relative to frame $A$ and translated so that
+$B$'s origin sits at $(1, 2)$ in $A$. Consider the point $\mathbf{p}^{B} = (2, 0)$ — two
+units along $B$'s $x$-axis. Its coordinates in $A$ are
+
+$$
+\mathbf{p}^{A}
+=
+\begin{bmatrix} \cos 90° & -\sin 90° \\ \sin 90° & \cos 90° \end{bmatrix}
+\begin{bmatrix} 2 \\ 0 \end{bmatrix}
++
+\begin{bmatrix} 1 \\ 2 \end{bmatrix}
+=
+\begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}
+\begin{bmatrix} 2 \\ 0 \end{bmatrix}
++
+\begin{bmatrix} 1 \\ 2 \end{bmatrix}
+=
+\begin{bmatrix} 0 \\ 2 \end{bmatrix}
++
+\begin{bmatrix} 1 \\ 2 \end{bmatrix}
+=
+\begin{bmatrix} 1 \\ 4 \end{bmatrix}.
+$$
+
+The rotation sends the point that lay along $B$'s $x$-axis onto a direction parallel to
+$A$'s $y$-axis, and the translation then shifts it by $B$'s origin. Verifying this
+geometrically — sketching both frames and locating the point — is the surest way to
+build intuition, and it is exactly the computation the chapter project performs and
+visualizes in code.
+
+## Probability for robots
+
+Every quantity a robot senses is corrupted by noise (@sec-anatomy), and every action it
+takes has an uncertain effect: a wheel slips, a motor responds imperfectly. A robot that
+treated each measurement as exact truth would accumulate errors until its model of the
+world diverged from reality. The response is not to pretend the uncertainty away but to
+represent it explicitly and reason about it. This is why probability, alongside geometry,
+is a mathematical pillar of the field.
+
+::: {.callout-note title="Definition"}
+A **random variable** is a quantity whose value is not fixed but described by a
+**probability distribution**, a function assigning to each possible value (or range of
+values) how likely it is to occur.
+:::
+
+Rather than claiming the obstacle is at exactly $3.2$ m, a robot represents its estimate
+as a random variable — most probably near $3.2$ m, with a spread reflecting the sensor's
+noise. Two summary quantities describe such a distribution and suffice for most of this
+book's needs. The **expectation** or *mean*, written $\mathbb{E}[X]$, is the
+probability-weighted average value — the estimate's centre of mass, the single best guess.
+The **variance**, $\operatorname{Var}(X) = \mathbb{E}\big[(X - \mathbb{E}[X])^2\big]$,
+measures the spread about the mean; its square root, the **standard deviation** $\sigma$,
+shares the units of $X$ and expresses uncertainty in a directly interpretable way. A
+small $\sigma$ is a confident estimate, a large $\sigma$ a vague one.
+
+One distribution dominates robotics: the **Gaussian**, or *normal*, distribution, the
+familiar bell curve specified entirely by its mean $\mu$ and standard deviation $\sigma$,
+
+$$
+p(x) = \frac{1}{\sigma\sqrt{2\pi}}\, \exp\!\left(-\frac{(x-\mu)^2}{2\sigma^2}\right).
+$$
+
+Its prevalence is not merely convenience. The *central limit theorem* explains why the
+accumulation of many small independent disturbances — precisely the situation of a sensor
+buffeted by countless tiny effects — tends toward a Gaussian regardless of the individual
+causes, so the bell curve is often an accurate model of real noise. It is also
+mathematically tractable: a Gaussian is captured by just a mean and a variance, and these
+propagate through the linear operations of the preceding sections in closed form. This
+combination of realism and tractability is what makes the *Kalman filter*, the central
+tool of @sec-fusion, both principled and efficient.
+
+::: {.callout-tip title="Why this matters"}
+Recasting perception as estimating the parameters of a distribution rather than reading
+off a value reframes the robot's task. The question shifts from "where is the obstacle"
+to "what is my best estimate of the obstacle's location, and how confident am I." That
+confidence is not a philosophical nicety: it is the quantity that tells a state estimator
+how much to trust a drifting encoder against a noisy LiDAR (@sec-fusion), and it is what
+lets a robot know when it is lost. Uncertainty is data.
+:::
+
+## Linear algebra and calculus refresher
+
+The book draws on a small and specific portion of first-year mathematics, collected here
+for reference. The full treatment lives in @sec-math-ref.
+
+From **linear algebra**, a *vector* represents both a point's coordinates and a
+displacement, and the operations used are addition, scaling, and two products. The *dot
+product* $\mathbf{a} \cdot \mathbf{b} = \sum_i a_i b_i$ yields a scalar, measures how much
+two vectors align, and is zero exactly when they are perpendicular; it is the basis of
+projection and of the orthonormality condition on rotation matrices. The *cross product*,
+in three dimensions, yields a vector perpendicular to its two inputs and appears in
+descriptions of rotation and torque. *Matrix multiplication* is the composition of linear
+maps and is, as established above, non-commutative — the fact underlying the order
+sensitivity of transformations. *Matrix inverse* undoes a linear map; for the rotation and
+transformation matrices of this book the inverse has a closed form and need never be
+computed by brute force.
+
+From **calculus**, the *derivative* is a rate of change, and it enters robotics through
+time: velocity is the derivative of position, acceleration the derivative of velocity, and
+the encoders and IMUs of @sec-anatomy measure precisely such rates. The reverse operation,
+*integration*, accumulates a rate into a total — integrating wheel velocity to recover
+distance travelled — and it is the accumulation of error in this integration that
+produces the *drift* discussed earlier. The *gradient* generalizes the derivative to
+functions of several variables, pointing in the direction of steepest increase; it is the
+engine of the optimization and learning methods in @sec-ml-foundations and @sec-rl. These
+few ideas, applied carefully, carry the entire book.
+
+## Hands-on project: frame transforms in Python
+
+The objective of this project is to make coordinate frames and transformations concrete
+by implementing and visualizing them, converting the geometry of this chapter into code
+that will be reused throughout the book. The companion folder is `code/ch03-transforms/`;
+the essential dependencies are NumPy for the linear algebra and matplotlib for the
+visualization.
+
+The scenario is the recurring one: a sensor mounted on the robot detects a point, and the
+point must be expressed in the robot frame and then the world frame. Working in two
+dimensions, define a helper that builds a $3 \times 3$ homogeneous transform from a
+rotation angle and a translation, then use it to construct the sensor-to-robot and
+robot-to-world transforms and compose them.
+
+```python
+import numpy as np
+import matplotlib.pyplot as plt
+
+def transform_2d(theta, tx, ty):
+    """Homogeneous 2D transform: rotation by theta then translation (tx, ty)."""
+    c, s = np.cos(theta), np.sin(theta)
+    return np.array([[c, -s, tx],
+                     [s,  c, ty],
+                     [0,  0,  1]])
+
+# Sensor mounted 0.2 m ahead of robot centre, rotated 90 degrees.
+T_robot_sensor = transform_2d(np.pi / 2, 0.2, 0.0)
+# Robot located at (1, 2) in the world, facing 45 degrees.
+T_world_robot = transform_2d(np.pi / 4, 1.0, 2.0)
+
+# A point detected 3 m in front of the sensor, in the sensor frame.
+p_sensor = np.array([3.0, 0.0, 1.0])          # note the trailing 1
+
+p_robot = T_robot_sensor @ p_sensor            # into the robot frame
+T_world_sensor = T_world_robot @ T_robot_sensor  # compose the chain
+p_world = T_world_sensor @ p_sensor            # straight to the world frame
+
+print("point in robot frame:", p_robot[:2])
+print("point in world frame:", p_world[:2])
+```
+
+The full program in the companion folder extends this core in three ways. It plots each
+frame as a pair of axis arrows drawn from the columns of the transform, so the rotations
+and offsets are visible rather than merely numerical. It overlays the detected point in
+every frame to confirm that its physical location is unchanged while its coordinates
+differ. And it demonstrates the non-commutativity warned of above by composing the two
+transforms in both orders and showing that the results disagree. Completing and running
+this project is the most efficient way to convert the chapter's algebra into the reliable
+intuition the rest of the book assumes.
+
+## Exercises
+
+1. ⭐ A point has coordinates $(4, 1)$ in a frame $B$ that is translated by $(2, 3)$ relative to frame $A$ with no rotation. Give the point's coordinates in $A$, and state why no rotation matrix is needed.
+2. ⭐ Construct the $2 \times 2$ rotation matrix for $\theta = 30°$ and use it to rotate the vector $(1, 0)$. Confirm that the result has unit length, and explain why any rotation must preserve length.
+3. ⭐⭐ Given two 2D homogeneous transforms $T^{R}_{S}$ and $T^{W}_{R}$, compute both $T^{W}_{R} T^{R}_{S}$ and $T^{R}_{S} T^{W}_{R}$ for a specific numerical choice, verify that they differ, and explain in frame terms why only one of the two products is meaningful.
+4. ⭐⭐ A sensor reports an obstacle at $(1.5, 0)$ in its own frame. The sensor is mounted at $(0.1, 0)$ on the robot, rotated $90°$; the robot is at $(3, 1)$ in the world, rotated $180°$. Compute the obstacle's world-frame coordinates by composing transforms, showing each step.
+5. ⭐⭐⭐ A colleague's transform pipeline places a nearby obstacle far outside the room. Using the frame-label bookkeeping of this chapter, describe a systematic procedure for locating the fault, and identify the two most likely errors (an inverted transform and a reversed composition order), explaining how each would manifest in the output.
+
+## Summary
+
+Robotics rests on applied geometry and applied probability. Every spatial quantity is
+meaningful only relative to a named coordinate frame, and the recurring task of converting
+a point between the world, robot, and sensor frames is accomplished with transformations.
+A rotation is captured by an orthonormal matrix whose inverse is its transpose, extended
+to three dimensions where rotations no longer commute; Euler angles and quaternions offer
+compact alternatives, the latter favoured in practice for its stability. Combining
+rotation with translation, a homogeneous transformation matrix represents a full change of
+frame as a single matrix, composes chains of frames by multiplication, and demands respect
+for order because that multiplication does not commute. Because sensing and action are
+inherently noisy, a robot represents quantities as random variables described by
+distributions — most often the Gaussian, summarized by a mean and a standard deviation —
+and reasons about its own uncertainty rather than assuming exactness. These tools, drawn
+from a deliberately small slice of linear algebra and calculus, are the mathematical spine
+that supports the software framework of Part II and every capability built thereafter.
+
+**Key terms:** coordinate frame, world/robot/sensor frame, pose, rotation matrix,
+orthonormality, Euler angles, gimbal lock, quaternion, homogeneous transformation,
+composition, random variable, probability distribution, expectation, variance, standard
+deviation, Gaussian distribution, uncertainty.

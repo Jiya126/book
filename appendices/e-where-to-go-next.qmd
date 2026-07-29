@@ -1,0 +1,82 @@
+# Where to Go Next {#sec-next}
+
+A reader who has worked through this book has built, in simulation, a robot that
+perceives its surroundings, estimates its own state, maps and localizes, navigates
+autonomously, decides among actions, learns from experience, and accepts instruction in
+natural language. This is a genuine foundation, but it is a foundation: each of the
+capabilities introduced here opens onto a substantial field of its own. This appendix
+points to where those fields lead, so that the end of the book is a starting point
+rather than a conclusion.
+
+## Deepen the core capabilities
+
+Each part of the book simplified a topic that rewards further study.
+
+**Manipulation.** The book concentrated on mobile robots; the complementary discipline
+is manipulation — controlling arms to grasp and place objects. In the ROS 2 ecosystem,
+MoveIt 2 is the counterpart to Nav2 (@sec-nav2) for arms, handling motion planning,
+kinematics, and collision avoidance.
+
+- MoveIt 2: <https://moveit.picknik.ai>
+
+**Advanced perception.** Beyond the detection of @sec-object-detection lie semantic and
+instance segmentation, multi-object tracking, 3D scene understanding, and visual SLAM.
+These extend the same pipeline discipline to richer questions about the world.
+
+**Advanced state estimation and SLAM.** The filtering of @sec-fusion and the SLAM of
+@sec-slam are the entry points to a deep literature on factor-graph optimization,
+visual-inertial odometry, and lifelong mapping.
+
+**Whole-body and legged control.** Legged and humanoid robots (@sec-what-is-a-robot)
+require control theory well beyond the differential-drive kinematics used here, and are
+among the most active areas of contemporary robotics.
+
+## Frontier research areas
+
+The final part of the book (@sec-llm) touched the frontier; several directions are
+moving especially quickly and are worth following.
+
+- **Embodied AI and robot foundation models** — large models trained across many robots
+  and tasks, aiming at general-purpose physical intelligence.
+- **Vision-language-action models** — models that map perception and instruction
+  directly to robot action, extending the ideas of @sec-llm.
+- **Learning-based control and sim-to-real transfer** — closing the reality gap of
+  @sec-rl so that policies trained in simulation perform reliably on hardware.
+- **Multi-robot systems** — coordination, communication, and cooperation among many
+  robots.
+
+The current reference texts for these areas are collected in the book's References,
+notably the AI-for-robotics titles that treat robotics from a deep-learning perspective.
+
+## Learn by building and competing
+
+Robotics is learned by doing, and structured challenges accelerate that learning by
+supplying a concrete goal and a community. Competitions in particular expose a student
+to the full system-integration problem that @sec-capstone introduced.
+
+- RoboCup (robot soccer, rescue, and more): <https://www.robocup.org>
+- The DARPA robotics challenges and their successors, and university competitions such
+  as those run by IEEE, are well documented online and provide graduated entry points.
+
+Contributing to open-source robotics software is an equally valuable path. The packages
+used throughout this book — ROS 2 itself, Nav2, SLAM Toolbox, MoveIt 2 — are open
+source and welcome contributions, and reading their source is an education in how
+production robotics software is built.
+
+## Join the community
+
+Robotics has an unusually open and helpful community, and participating in it is the
+most reliable way to stay current as the tools evolve.
+
+- ROS Discourse (announcements and discussion): <https://discourse.ros.org>
+- Robotics Stack Exchange (questions and answers): <https://robotics.stackexchange.com>
+- ROS documentation and tutorials: <https://docs.ros.org>
+
+## A closing note
+
+The specific tools in this book will change — ROS 2 will release new distributions, the
+simulators will improve, and the frontier models of @sec-llm will be superseded, likely
+before long. What will not change is the structure the book was organized around: a
+robot senses, thinks, and acts, and intelligence is the progressive enrichment of the
+thinking. That framework, and the habit of decomposing any robot into it, is the durable
+lesson to carry forward into whatever the field becomes.

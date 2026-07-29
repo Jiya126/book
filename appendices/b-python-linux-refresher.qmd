@@ -1,0 +1,109 @@
+# Python & Linux Refresher {#sec-python-linux}
+
+This book assumes working familiarity with the Linux command line and with Python. The
+material here is a concise refresher for readers who have met these tools but use them
+infrequently, and a map of what to learn for those encountering a gap. It is not a
+substitute for a first course in programming; where a topic is genuinely new, the
+linked resources are the place to build fluency.
+
+## Why Linux and Python
+
+Two practical facts shape the toolchain of this book. First, ROS 2 is developed for and
+best supported on Linux (@sec-setup), so competence at the command line is not optional
+— the robot is operated, launched, and inspected through the terminal. Second, while
+ROS 2 supports both C++ and Python, this book uses **Python** as its primary language
+because it lets a student express robot behaviour with the least ceremony, and reserves
+C++ for the few places where ROS 2 conventions favour it. A reader comfortable with
+both the shell and Python will find the technical chapters concerned with *robotics*
+rather than with fighting the tools.
+
+## The Linux command line
+
+Nearly all interaction with ROS 2 happens in a terminal. The essential competencies are
+modest and worth confirming before Part II.
+
+**Navigating the file system.** Moving between directories (`cd`), listing their
+contents (`ls`), and knowing where you are (`pwd`) are used constantly, because ROS 2
+workspaces are directory trees and commands are sensitive to the current location.
+
+**Manipulating files and directories.** Creating directories (`mkdir`), copying and
+moving files (`cp`, `mv`), removing them (`rm`), and viewing their contents (`cat`,
+`less`) are needed to manage packages and configuration files.
+
+**Environment variables.** ROS 2 is configured largely through environment variables —
+for example `ROS_DOMAIN_ID`, which isolates groups of nodes, and the variables set when
+you *source* a setup file (@sec-setup). Understanding that a variable set in one
+terminal does not exist in another explains many confusing situations, including the
+sourcing problem discussed throughout the book.
+
+**Shell startup files.** The file `~/.bashrc` runs whenever a new interactive shell
+starts. Placing the ROS 2 system source line there is what makes `ros2` available
+automatically in every terminal.
+
+**Processes and control keys.** Robotics systems are many programs running at once. You
+will routinely run a program in the foreground, interrupt it with `Ctrl-C`, and open
+several terminals to run nodes side by side.
+
+- The Linux command line, a thorough free introduction: <https://linuxcommand.org>
+- Ubuntu command-line tutorial: <https://ubuntu.com/tutorials/command-line-for-beginners>
+
+## Python essentials
+
+The companion code uses ordinary, idiomatic Python. The features you should be
+comfortable reading and writing are the following.
+
+**Core language.** Variables and the common data types (numbers, strings, booleans);
+the container types `list`, `tuple`, and `dict`; control flow with `if`/`else`, `for`,
+and `while`; and defining functions with `def`, including default and keyword
+arguments. The code in this book uses **type hints** (for example, `def make_pose(x:
+float) -> PoseStamped:`) as documentation of intent; they are optional to Python but
+improve readability and are worth understanding.
+
+**Classes and objects.** ROS 2's Python interface is object-oriented: a node is written
+as a class that inherits from `rclpy`'s `Node` (@sec-ros2-comms). You should be able to
+read a class definition, understand `__init__`, `self`, and method calls, and follow
+inheritance — the mechanism by which your node acquires ROS 2 functionality.
+
+**Modules and packages.** Importing from the standard library and from third-party
+libraries (`import numpy as np`), and understanding that a ROS 2 Python package is
+itself an importable, installable module, are needed to organize and reuse code.
+
+**The scientific stack.** Several chapters use **NumPy** for arrays and linear algebra
+(@sec-math), **Matplotlib** for plotting (@sec-math), and **OpenCV** for image
+processing (@sec-cv). Familiarity with NumPy arrays in particular — indexing, shapes,
+and elementwise operations — pays off repeatedly.
+
+- The official Python tutorial: <https://docs.python.org/3/tutorial/>
+- NumPy for beginners: <https://numpy.org/doc/stable/user/absolute_beginners.html>
+- Matplotlib tutorials: <https://matplotlib.org/stable/tutorials/index.html>
+
+## Version control with Git
+
+The companion code is a Git repository, and version control is a professional habit
+worth forming early. You need only the basics: cloning a repository, checking status,
+staging and committing changes, and viewing history. As your projects grow across the
+book, committing at the end of each working session gives you a safe point to return
+to.
+
+- Git documentation and the free *Pro Git* book: <https://git-scm.com/doc>
+
+## Editors and debugging
+
+Any editor works, but one with ROS 2 and Python support — most commonly Visual Studio
+Code — makes navigating packages and reading code substantially easier. For debugging,
+two techniques carry most of the load in this book. The first is **logging**: ROS 2
+nodes log through their logger (for example `self.get_logger().info(...)`), and reading
+that output is the primary way to see what a running robot is thinking, as the projects
+repeatedly demonstrate. The second is the **interactive debugger**, which lets you
+pause a Python program and inspect its state; it is invaluable for the offline,
+non-real-time parts of the code such as the perception and learning scripts.
+
+- Python debugging (`pdb`): <https://docs.python.org/3/library/pdb.html>
+- Visual Studio Code: <https://code.visualstudio.com/docs>
+
+## What you do not need
+
+To forestall unnecessary anxiety: this book does not require advanced Python
+metaprogramming, deep C++ expertise, web development, or database knowledge. The goal is
+enough command of Linux and Python that the *robotics* is the hard part, not the tooling.
+Where a chapter introduces a genuinely new programming idea, it does so in place.

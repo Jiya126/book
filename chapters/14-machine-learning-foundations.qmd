@@ -1,0 +1,459 @@
+# Machine Learning Foundations for Robotics {#sec-ml-foundations}
+
+::: {.callout-tip title="Learning objectives"}
+By the end of this chapter you will be able to:
+
+- Distinguish supervised, unsupervised, and reinforcement learning, and give a robotics example of each.
+- Decide, using an explicit framework, when a robot behaviour should be *learned* rather than *programmed*.
+- Explain generalization through the training–validation–test split and diagnose overfitting.
+- Describe how labelled data is collected cheaply and safely in simulation, and why simulated data is not the same as real data.
+- Recognize the sim-to-real gap and the role of domain randomization in narrowing it.
+- Reason about the ethical and safety obligations that accompany learned behaviour on a physical robot.
+:::
+
+## Introduction
+
+Every chapter so far has enlarged the *think* stage of the sense–think–act loop with
+methods that an engineer writes down explicitly: a coordinate transform (@sec-math),
+a filter that fuses noisy measurements (@sec-fusion), a planner that searches for a
+path (@sec-nav2), a behaviour tree that sequences actions (@sec-bt). In each case the
+designer possesses a model of the task and encodes it directly. Machine learning is a
+different way of populating the *think* stage. Rather than specifying *how* to solve a
+problem, the engineer specifies *what* a good solution looks like — through examples,
+through a measure of success, or through the structure of the data itself — and a
+learning algorithm searches for a function that fits.
+
+This shift is not a universal upgrade. Learning introduces its own costs: data must
+be gathered and curated, models generalize imperfectly to situations they were not
+trained on, and the resulting behaviour is harder to inspect and certify than a
+hand-written rule. A competent roboticist therefore treats learning as one tool among
+several and reaches for it deliberately. This chapter establishes the conceptual
+foundations needed to do so. It assumes no prior exposure to machine learning; it
+develops the core ideas — paradigms of learning, generalization, data, and the gap
+between simulation and reality — from first principles, and it treats the ethical
+weight of deploying learned behaviour on a machine that moves in the physical world.
+The two chapters that follow build directly on these foundations: reinforcement
+learning for control (@sec-rl) and language-based reasoning with foundation models
+(@sec-llm).
+
+We have, in fact, already used a learned system. The object detector of
+@sec-object-detection was a neural network trained on millions of labelled images; we
+ran it without training it ourselves. This chapter explains what such training
+involves, why the detector sometimes fails on objects it was never shown, and how one
+would build a small learned component from scratch.
+
+## What learning means
+
+Before distinguishing kinds of learning, it is worth stating precisely what all of
+them have in common.
+
+::: {.callout-note title="Definition"}
+**Machine learning** is the construction of a function from data. Given a class of
+candidate functions and a numerical criterion that measures how well a function
+performs on data, a learning algorithm searches the class for a function that scores
+well — with the goal that the chosen function performs well on *new* data drawn from
+the same source, not merely on the data used to select it.
+:::
+
+Two elements of this definition organize everything that follows. The first is the
+*criterion*: what does "performs well" mean, and where does the signal that defines it
+come from? The answer to this question is what separates the three paradigms of
+learning. The second is the phrase *new data*: a model that merely memorizes its
+training examples is worthless on a robot, which will always encounter situations it
+has not seen before. The problem of performing well on unseen data — *generalization*
+— is the central technical concern of the field, and we treat it in its own section.
+
+## The three paradigms of learning
+
+Machine learning is conventionally divided into three paradigms according to the kind
+of feedback the learning algorithm receives.
+
+### Supervised learning
+
+In **supervised learning**, the data consists of input–output pairs, and the goal is
+to learn the mapping from inputs to outputs. Each training example carries a *label* —
+the correct output — supplied by a human annotator, a more expensive sensor, or a
+known physical ground truth. Formally, given examples $(x_1, y_1), \dots, (x_n,
+y_n)$, the algorithm searches for a function $f$ such that $f(x_i) \approx y_i$,
+in the hope that $f(x) \approx y$ for future inputs $x$ as well.
+
+When the label is a discrete category, the task is **classification**; when it is a
+continuous quantity, the task is **regression**. On a robot, classification appears
+whenever the system must decide *which* of several known things it is observing:
+labelling a patch of terrain as *grass*, *gravel*, or *asphalt* from its vibration
+signature; recognizing a gesture from a sequence of joint angles; the object detector
+of @sec-object-detection deciding whether a bounding box contains a person or a chair.
+Regression appears whenever the system must estimate a continuous value: predicting
+the distance to an obstacle from raw camera pixels, or the remaining battery time from
+a load profile. Supervised learning is the workhorse of robot perception because the
+required labels — object identities, distances, categories — are quantities we can
+often obtain, if at some expense.
+
+### Unsupervised learning
+
+In **unsupervised learning**, the data carries no labels; the algorithm receives only
+the inputs $x_1, \dots, x_n$ and must discover structure within them. Two structures
+are commonly sought. *Clustering* groups similar inputs together, revealing categories
+that were not specified in advance — for instance, discovering that a robot's
+accelerometer readings fall into a handful of recurring motion regimes without anyone
+having named them. *Dimensionality reduction* finds a compact representation of
+high-dimensional data that preserves its essential variation, which is useful for
+compressing sensor streams or for visualizing what a robot has experienced.
+
+Unsupervised learning is attractive on robots precisely because unlabelled data is
+abundant — a robot generates sensor readings continuously — whereas labels are
+scarce and costly. Its results, however, are harder to act on directly: a cluster is
+not a decision, and the structure the algorithm finds may not correspond to the
+distinction the engineer cares about.
+
+### Reinforcement learning
+
+In **reinforcement learning (RL)**, there are no labelled examples of correct
+behaviour. Instead an *agent* interacts with an *environment* over time: it observes a
+state, takes an action, and receives a scalar *reward* signalling how good the outcome
+was. The agent's goal is to learn a strategy that maximizes reward accumulated over
+the long run. Crucially, the feedback is *evaluative* rather than *instructive* — the
+reward tells the agent how well it did, not what it should have done — and it may
+arrive long after the actions responsible for it. This makes reinforcement learning
+the natural framework for *control* and *sequential decision-making*: learning to
+balance, to walk, to avoid obstacles, to navigate. It is also the most delicate of the
+three paradigms, and @sec-rl is devoted to it.
+
+The three paradigms are summarized in @tbl-paradigms.
+
+| Paradigm | Data | Feedback signal | Typical robot use |
+| --- | --- | --- | --- |
+| Supervised | Input–output pairs (labelled) | The correct output for each input | Perception: classifying terrain, recognizing gestures, detecting objects |
+| Unsupervised | Inputs only (unlabelled) | None; structure is discovered | Clustering behaviours, compressing sensor data, anomaly detection |
+| Reinforcement | Experience from interaction | A scalar reward, possibly delayed | Control and decision-making: balancing, locomotion, navigation |
+
+: The three paradigms of machine learning. {#tbl-paradigms}
+
+## Learning versus programming: a decision framework
+
+Because learning is one tool among several, the first engineering question is not
+*how* to learn but *whether* to. The following three considerations, weighed together,
+resolve most cases.
+
+**Data availability.** Learning substitutes data for design effort. A supervised
+model is only as good as the labelled examples it is trained on, and gathering those
+examples — driving the robot over every terrain, annotating thousands of images — is
+often the dominant cost of the whole project. If a task is governed by known physics
+or geometry, a few lines of code may encode what would otherwise require thousands of
+labelled examples to learn. One does not learn to convert between coordinate frames;
+one uses the transform from @sec-math.
+
+**Task complexity.** The case for learning strengthens as a task becomes harder to
+specify in closed form. Recognizing a pedestrian, distinguishing gravel from grass by
+feel, or coordinating a dozen leg joints into a stable gait are tasks for which no one
+can write down a correct rule, yet for which examples or a success criterion are
+attainable. The rule of thumb is: *if you can easily demonstrate the right behaviour
+but cannot easily state it, learning is a candidate; if you can state it, program it.*
+
+**Safety and verifiability.** A hand-written rule can be read, reviewed, and reasoned
+about; a learned model of millions of parameters largely cannot. When a failure could
+injure a person or destroy the robot, the reduced verifiability of a learned component
+is a serious liability, and the burden of proof for choosing it rises accordingly.
+Safety-critical functions are frequently kept as simple, auditable, programmed logic
+— an emergency stop should never be a neural network — even in systems that learn
+elsewhere.
+
+::: {.callout-important title="Why this matters"}
+Learning is not a default; it is a considered choice with real costs in data,
+verifiability, and predictability. The mature pattern in robotics is *hybrid*: learned
+components handle the perceptual and behavioural richness that resists specification,
+while programmed logic handles what is known, simple, or safety-critical — and
+constrains what the learned components are permitted to do. Most systems in this book
+combine both.
+:::
+
+## Generalization: training, validation, and test
+
+The purpose of a learned model is to perform well on data it has never seen. This
+seemingly obvious requirement has a precise and consequential structure.
+
+Suppose we train a classifier by adjusting its parameters to minimize its error on a
+set of labelled examples. Nothing prevents a sufficiently flexible model from driving
+that error to zero by *memorizing* the examples — storing each input and its label
+outright. Such a model achieves perfect performance on its training data and may be
+useless on anything else. This failure is called **overfitting**: the model has fit
+not only the underlying pattern but also the noise and idiosyncrasies of the
+particular examples it was trained on. Its opposite, **underfitting**, occurs when the
+model is too inflexible to capture the pattern at all.
+
+The gap between how a model performs on its training data and how it performs on new
+data is the **generalization gap**, and measuring it requires discipline about which
+data is used for what. Standard practice partitions the available data into three
+disjoint sets.
+
+- The **training set** is used to fit the model's parameters.
+- The **validation set** is used to make choices *about* the model — how complex it
+  should be, which of several designs to prefer — without touching the training data
+  used to fit it.
+- The **test set** is used exactly once, at the very end, to estimate how the chosen
+  model will perform in deployment.
+
+The cardinal rule is that the test set must not influence any decision during
+development. The instant a design is adjusted because it improved the test score, that
+score ceases to be an honest estimate of future performance — information from the
+test set has leaked into the model, and the reported accuracy becomes optimistic. On a
+robot this optimism is dangerous: a classifier reported as 98% accurate but measured
+on data it effectively trained against may perform far worse in the field, where the
+consequences of error are physical.
+
+::: {.callout-note title="Definition"}
+**Generalization** is a model's performance on data drawn from the same distribution
+as its training data but not used to fit it. **Overfitting** is the condition in which
+a model performs substantially better on its training data than on held-out data,
+having captured noise specific to the training examples rather than the underlying
+regularity.
+:::
+
+Two further points recur throughout robotics. First, the assumption that test data is
+drawn from *the same distribution* as training data is exactly what breaks when a
+model trained in simulation is deployed on hardware — the subject of the sim-to-real
+section below. Second, the amount and diversity of training data usually matters more
+than the sophistication of the model. A modest classifier trained on data that covers
+the conditions the robot will actually meet outperforms an elaborate one trained on a
+narrow slice of them.
+
+## Collecting data in simulation
+
+Supervised and reinforcement learning both require data, and for a physical robot data
+is expensive: collecting it consumes time, risks the hardware, and — for the labels
+that supervised learning needs — often requires laborious human annotation. Simulation
+addresses all three difficulties at once, which is why it has become central to
+machine learning in robotics.
+
+A physics simulator such as Gazebo (@sec-sim) reproduces the robot, its sensors, and
+its environment in software. Running in simulation confers several decisive
+advantages for data collection.
+
+- **Scale and speed.** Many simulators run faster than real time and can be
+  instantiated in parallel, so weeks of physical experience can be gathered in hours.
+- **Safety.** A collision in simulation costs nothing. Behaviours far too risky to
+  attempt on real hardware — driving straight at obstacles to learn avoidance — can be
+  explored freely.
+- **Free and perfect labels.** This is the subtlest advantage. The simulator *knows*
+  the ground truth it is rendering: the exact category of every surface, the true
+  distance to every object, the robot's exact pose. Labels that would cost a human
+  annotator hours per scene are emitted automatically and without error. A simulated
+  camera can be paired with a pixel-perfect segmentation of the scene at no cost.
+
+These advantages are real, but simulated data carries a fundamental caveat that the
+next section develops: a simulator reproduces the aspects of reality its designers
+chose to model, and no more. Data collected in simulation is drawn from the
+*simulator's* distribution, which differs — sometimes subtly, sometimes grossly — from
+the distribution the real robot will face. A model that generalizes perfectly across
+held-out simulated data may still fail on the physical robot, because the physical
+robot's data was never in the training distribution at all.
+
+## The sim-to-real gap
+
+The discrepancy between a simulator and the physical world is called the
+**reality gap** or **sim-to-real gap**, and it is the defining obstacle to training
+robots in simulation. Its sources are systematic.
+
+- **Unmodelled physics.** Real friction, compliance, backlash, wheel slip, and motor
+  dynamics are approximated or omitted by the simulator. A policy that exploits the
+  simulator's idealized contact behaviour may collapse against real friction.
+- **Sensor realism.** Real sensors exhibit noise, distortion, latency, motion blur,
+  and lighting effects that simulated sensors reproduce only crudely. A perception
+  model trained on clean simulated images often fails on noisier real ones.
+- **Distributional shift.** The specific objects, textures, and lighting a real robot
+  meets were never rendered in simulation. The model is asked to generalize beyond the
+  distribution it was trained on — precisely the situation in which generalization
+  guarantees do not hold.
+
+The mitigation strategies fall into two broad families. The first is to make the
+simulation more faithful — better physics, sensor noise models, photorealistic
+rendering — which narrows the gap but can never close it and grows costly quickly. The
+second, and more powerful, is counterintuitive: instead of matching one reality,
+*vary the simulation so widely that reality becomes just one more case the model has
+already seen*.
+
+::: {.callout-note title="Definition"}
+**Domain randomization** is the deliberate randomization of a simulator's parameters —
+textures, colours, lighting, friction, masses, sensor noise, latencies — across
+training episodes, so that the learned model must perform well over a broad
+distribution of conditions. If the range of variation is wide enough to encompass the
+real world, the physical robot appears to the model as merely another sample from its
+training distribution, and the model transfers without ever having seen real data.
+:::
+
+Domain randomization reframes the sim-to-real problem as a generalization problem: a
+model that generalizes across a sufficiently diverse simulated distribution
+generalizes to reality. This idea is central to modern reinforcement learning for
+robotics, and we return to it in @sec-rl, where the need for enormous quantities of
+randomized experience motivates massively parallel simulation on the GPU.
+
+## Ethics and safety of learned behaviour
+
+Placing a learned component in control of a machine that moves in the physical world
+carries obligations that a purely software model does not. These are not peripheral
+concerns to be addressed after the engineering; they shape the engineering itself, and
+an honest introduction to machine learning must state them plainly.
+
+**Data reflects its source, and models inherit its biases.** A model learns the
+distribution it is trained on, including that distribution's gaps and skews. A
+pedestrian detector trained predominantly on adults may detect children less reliably;
+a terrain classifier trained in summer may misjudge the same ground under snow. These
+failures are not random but systematic, and they fall hardest on the cases the
+training data underrepresented. Auditing what a dataset does and does not cover is a
+safety activity, not a formality.
+
+**Learned behaviour degrades unpredictably outside its training distribution.** A
+programmed rule fails in ways an engineer can often anticipate by reading it. A learned
+model, confronted with an input unlike anything it was trained on, may produce a
+confident and entirely wrong output with no warning. Because a robot in the world will
+inevitably encounter such inputs, learned components should be bounded by mechanisms
+that do not themselves depend on the model: geometric safety envelopes, independent
+collision monitors, and hard limits that constrain what any command — learned or not —
+is permitted to do.
+
+**Responsibility does not transfer to the model.** When a robot causes harm, the model
+did not "decide" anything in a sense that absorbs accountability; the engineers who
+chose to deploy it, on what data, under what safeguards, remain responsible.
+Verifiability, logging, and the ability to explain and reproduce a failure are
+therefore engineering requirements, and they are among the strongest arguments for
+keeping safety-critical logic simple and auditable even when learning is used
+elsewhere.
+
+::: {.callout-important title="Why this matters"}
+The verifiability that a learned model sacrifices is exactly the property that
+safety engineering depends on. This is why the responsible pattern is to circumscribe
+learned components with simple, inspectable guarantees rather than to trust the model's
+competence — a principle that governs every learned system in the remainder of this
+book, including the reinforcement-learning controllers of @sec-rl and the
+language-driven agents of @sec-llm.
+:::
+
+## Hands-on project: a terrain classifier from sensor data
+
+This project builds a complete supervised-learning component from scratch and
+subjects it to an honest evaluation. The robot must classify the terrain it is driving
+over — for concreteness, *smooth*, *rough*, or *slippery* — from the vibration
+signature of its inertial measurement unit (IMU). This is a task that resists
+programming (no simple rule separates the classes) but is straightforward to
+demonstrate (drive over each surface and record the labels), which places it squarely
+in the "learn" region of the framework above. The full implementation, including a
+ROS 2 node that consumes live IMU data, is provided in `code/ch14-ml/`.
+
+### Collecting and labelling data
+
+We drive the simulated differential-drive robot across patches of each terrain type in
+Gazebo, recording short windows of IMU acceleration. Because we control the
+simulation, the label — the terrain type — is known exactly, illustrating the
+"free and perfect labels" advantage discussed above. Each training example is a fixed
+window of readings, summarized by a handful of *features*: the mean and standard
+deviation of the vertical acceleration, and the dominant vibration frequency. Reducing
+a raw sensor stream to a small, informative feature vector is a modelling decision that
+often matters more than the choice of classifier.
+
+```python
+import numpy as np
+
+def extract_features(accel_window: np.ndarray, dt: float) -> np.ndarray:
+    """Summarize a window of vertical-acceleration samples into features.
+
+    accel_window: 1-D array of vertical acceleration (m/s^2).
+    dt: sampling interval in seconds.
+    """
+    mean = accel_window.mean()
+    std = accel_window.std()
+    # Dominant frequency via the magnitude spectrum of the FFT.
+    spectrum = np.abs(np.fft.rfft(accel_window - mean))
+    freqs = np.fft.rfftfreq(len(accel_window), d=dt)
+    dominant_freq = freqs[np.argmax(spectrum)]
+    return np.array([mean, std, dominant_freq])
+```
+
+### Training with an honest split
+
+We collect a labelled dataset, split it into training and test sets *before* fitting
+anything, train a small classifier, and report accuracy on the held-out test set only.
+We use scikit-learn for the classifier; a random forest is a sound default for
+tabular feature data and is far less prone to overfitting small datasets than a large
+neural network would be. @fig-ml-pipeline shows this workflow.
+
+```{mermaid}
+%%| label: fig-ml-pipeline
+%%| fig-cap: "A supervised learning workflow, from labelled data through evaluation to deployment."
+%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '18px'}, 'flowchart': {'curve': 'linear', 'nodeSpacing': 55, 'rankSpacing': 70, 'diagramPadding': 24, 'padding': 14, 'useMaxWidth': true}}}%%
+flowchart LR
+  D["Labelled data"]:::sense --> SP["Split train and test"]:::decide
+  SP --> TR["Train model"]:::think
+  TR --> EV["Evaluate on test set"]:::decide
+  EV --> DP["Deploy"]:::act
+  classDef sense fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20;
+  classDef think fill:#E3F2FD,stroke:#1565C0,color:#0D47A1;
+  classDef decide fill:#FFF8E1,stroke:#F9A825,color:#E65100;
+  classDef act fill:#FFE0B2,stroke:#EF6C00,color:#E65100;
+```
+
+```python
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score, confusion_matrix
+
+# X: array of feature vectors, one per window. y: integer terrain labels.
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.25, random_state=0, stratify=y
+)
+
+clf = RandomForestClassifier(n_estimators=100, random_state=0)
+clf.fit(X_train, y_train)
+
+# The test set is touched exactly once, here, and never used to tune the model.
+y_pred = clf.predict(X_test)
+print("Test accuracy:", accuracy_score(y_test, y_pred))
+print("Confusion matrix:\n", confusion_matrix(y_test, y_pred))
+```
+
+The **confusion matrix** — a table of predicted versus true labels — is more
+informative than a single accuracy number, because it reveals *which* terrains are
+confused for which. A classifier that mistakes *slippery* for *smooth* is more
+dangerous than one that mistakes *rough* for *slippery*, and only the confusion matrix
+exposes the difference.
+
+### Deploying and observing failure
+
+Finally we wrap the trained classifier in a ROS 2 node that subscribes to the IMU
+topic, extracts features from a sliding window, and publishes the predicted terrain.
+The instructive exercise is to run it on terrain the model was *not* trained on — a
+new surface, or the same surface at a different speed — and watch the confident,
+incorrect predictions that result. This is the sim-to-real gap and distributional
+shift, observed first-hand: a model is trustworthy only within the distribution it was
+trained on.
+
+## Exercises
+
+1. ⭐ For each of the following, decide whether the behaviour should be learned or programmed, and justify your answer using the data/complexity/safety framework: (a) converting wheel-encoder ticks to distance travelled; (b) recognizing a hand-drawn arrow as a turn command; (c) an emergency stop when a bumper is pressed; (d) estimating soil moisture from a camera image.
+2. ⭐ Given a labelled dataset of 1,000 examples, describe exactly how you would divide it into training, validation, and test sets, and state one decision that each set is — and is not — permitted to influence.
+3. ⭐⭐ For a learned skill of your choice (for example, the terrain classifier above, or a learned obstacle detector), enumerate three specific ways the sim-to-real gap could cause it to fail on real hardware, and propose a concrete mitigation for each.
+4. ⭐⭐ A colleague reports that their classifier achieves 99% accuracy. What questions must you ask before trusting that number for deployment? Explain how each question relates to overfitting, data coverage, or evaluation methodology.
+5. ⭐⭐⭐ Extend the hands-on classifier: add a fourth terrain class, apply domain randomization to the simulated collection (varying robot speed, mass, and IMU noise), and measure the effect on test accuracy for surfaces held out of training entirely. Report your methodology and results honestly, including any regressions.
+
+## Summary
+
+Machine learning populates the *think* stage of the sense–think–act loop by fitting a
+function to data rather than by encoding a designer's model directly. It comes in three
+paradigms distinguished by their feedback: supervised learning maps labelled inputs to
+outputs and drives most robot perception; unsupervised learning discovers structure in
+unlabelled data; and reinforcement learning acquires behaviour from evaluative reward,
+the subject of @sec-rl. Choosing to learn rather than program is a deliberate judgment
+weighing data availability, task complexity, and the loss of verifiability that matters
+most where safety is at stake. The central technical concern is generalization —
+performance on unseen data — which demands a disciplined training–validation–test split
+and vigilance against overfitting. Simulation supplies abundant, safe, perfectly
+labelled data, but that data is drawn from the simulator's distribution rather than the
+world's; the resulting sim-to-real gap is narrowed by faithful modelling and, more
+powerfully, by domain randomization. Because learned behaviour reflects the biases of
+its data and degrades unpredictably outside its training distribution, deploying it on
+a physical robot carries ethical and safety obligations that are best met by bounding
+learned components with simple, auditable guarantees.
+
+**Key terms:** machine learning, supervised learning, unsupervised learning,
+reinforcement learning, classification, regression, clustering, label, generalization,
+overfitting, underfitting, training/validation/test split, confusion matrix,
+simulation data, sim-to-real gap, domain randomization, distributional shift.

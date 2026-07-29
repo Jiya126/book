@@ -1,0 +1,335 @@
+# Capstone: Build a Complete Intelligent Robot {#sec-capstone}
+
+::: {.callout-tip title="Learning objectives"}
+By the end of this chapter you will be able to:
+
+- Integrate perception, navigation, decision-making, learning, and language into one system.
+- Test, debug, and evaluate a complete robot.
+- Document and present your project, and plan a path to real hardware.
+:::
+
+## Introduction
+
+Each preceding chapter developed one capability of the robot's *think* stage in
+relative isolation, so that it could be studied without the confounding complexity of
+the rest of the system. A working robot, however, is not a collection of capabilities;
+it is a single system in which those capabilities cooperate, share information, and
+occasionally interfere. The engineering challenge of building an intelligent robot lies
+as much in *integration* — making the parts function together, reliably, in real time —
+as in any individual component.
+
+This capstone chapter is where the book's parts converge. It does not introduce a new
+algorithm. Instead it develops the architecture, interfaces, testing discipline, and
+evaluation methodology by which perception (@sec-cv, @sec-object-detection), state
+estimation (@sec-fusion), mapping and localization (@sec-slam), navigation
+(@sec-nav2), decision-making (@sec-fsm, @sec-bt), learning (@sec-rl), and language
+(@sec-llm) are assembled into an autonomous assistant robot that accepts a spoken task,
+perceives its surroundings, navigates, and completes a multi-step job. It closes by
+treating the two activities that turn a working demonstration into a durable
+achievement: rigorous evaluation and clear presentation, and a realistic path from the
+simulator to physical hardware. Throughout, the sense–think–act paradigm of
+@sec-what-is-a-robot serves as both the organizing principle for the architecture and
+the diagnostic tool for debugging it.
+
+## System architecture
+
+A complete robot contains many components running concurrently, and the first design
+decision is how to organize them. The organizing framework, once again, is
+sense–think–act: every component belongs to one of the three functions, and the flow
+of information among them defines the architecture. The resulting structure is
+layered, as described below. @fig-capstone-arch shows the layered structure.
+
+```{mermaid}
+%%| label: fig-capstone-arch
+%%| fig-cap: "The capstone system organized along the sense–think–act loop."
+%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '15px'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 34, 'rankSpacing': 48, 'diagramPadding': 8, 'padding': 12, 'useMaxWidth': true}}}%%
+flowchart TD
+  subgraph SENSE[" Sense "]
+    direction LR
+    PER["Perception"]:::sense
+    EST["State estimation"]:::sense
+  end
+  subgraph THINK[" Think "]
+    direction LR
+    MAP["Mapping and<br/>localization"]:::think
+    NAV["Navigation"]:::think
+    LNG["Language<br/>interface"]:::think
+    DEC["Decision-making"]:::think
+  end
+  subgraph ACT[" Act "]
+    MOT["Motor commands"]:::act
+  end
+  SENSE --> THINK
+  MAP --> NAV
+  NAV --> DEC
+  LNG --> DEC
+  THINK --> ACT
+  classDef sense fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20,stroke-width:2px;
+  classDef think fill:#E3F2FD,stroke:#1565C0,color:#0D47A1,stroke-width:2px;
+  classDef act fill:#FFE0B2,stroke:#EF6C00,color:#E65100,stroke-width:2px;
+  style SENSE fill:#F1F8E9,stroke:#33691E,color:#33691E;
+  style THINK fill:#E8EAF6,stroke:#283593,color:#283593;
+  style ACT fill:#FFF3E0,stroke:#E65100,color:#E65100;
+```
+
+The **sense** layer converts raw sensor streams into estimates of the world's state.
+Camera images pass through the perception pipeline of @sec-cv and the object detector
+of @sec-object-detection; wheel encoders and the IMU are fused into a smooth pose
+estimate (@sec-fusion); the laser scanner feeds localization against the stored map
+(@sec-slam). The layer's output is a coherent, continuously updated picture of *where
+the robot is* and *what is around it*.
+
+The **think** layer decides what to do. It is itself layered, echoing the
+hybrid architecture introduced in @sec-what-is-a-robot and refined in @sec-fsm. At the
+top, a slow, deliberative planner — the language-driven planner of @sec-llm — turns a
+high-level goal into an ordered plan. In the middle, a behaviour tree (@sec-bt)
+executes that plan, sequencing skills and invoking recovery branches when steps fail.
+At the bottom, fast reactive behaviours and, where used, a learned control policy
+(@sec-rl) handle immediate contingencies such as obstacle avoidance.
+
+The **act** layer realizes decisions physically. The navigation stack (@sec-nav2)
+converts a goal pose into velocity commands; the base controller converts velocity
+commands into wheel motion. Any manipulation skills act here as well.
+
+::: {.callout-note title="Definition"}
+A robot's **system architecture** is the decomposition of its software into
+components, together with the interfaces and information flow among them. A good
+architecture assigns each responsibility to exactly one component, defines narrow and
+explicit interfaces between components, and separates concerns by timescale — fast
+reactive loops beneath slow deliberative ones — so that each part can be developed,
+tested, and reasoned about independently.
+:::
+
+The layering by timescale is the architecture's most important property, and it
+resolves a tension present since @sec-llm. Deliberation is powerful but slow and
+occasionally wrong; reaction is fast and reliable but shortsighted. By running the
+reactive safety layer continuously at high rate, beneath a deliberative layer that
+updates infrequently, the robot gains the flexibility of planning without sacrificing
+the responsiveness that safety demands. The language planner may take two seconds to
+produce a plan; the collision-avoidance behaviour beneath it never stops running.
+
+## Integration strategy and interfaces
+
+The components above were built in different chapters, often tested against
+placeholder inputs. Integrating them is where latent assumptions surface: mismatched
+coordinate frames, incompatible message types, differing update rates, and implicit
+dependencies on startup order. Two disciplines keep integration tractable.
+
+The first is **explicit interfaces**. ROS 2 supplies the mechanism — topics, services,
+and actions (@sec-ros2-comms) — but the design discipline is to define, for every
+connection between components, exactly what message type flows, on what topic, in what
+coordinate frame, and at what rate. The `tf2` transform tree of @sec-math is the
+backbone here: every spatial quantity must be expressed in, or transformable to, a
+common frame, and a large fraction of integration bugs are ultimately frame errors.
+The interface table below records the principal connections and is worth maintaining
+as a living document for any integrated system.
+
+| Producer | Consumer | Interface | Payload |
+| --- | --- | --- | --- |
+| Localization (@sec-slam) | Navigation, planner | `tf` + topic | robot pose in `map` frame |
+| Object detector (@sec-object-detection) | World model, planner | topic | labelled detections with poses |
+| Language planner (@sec-llm) | Behaviour tree | action / topic | ordered plan of skills |
+| Behaviour tree (@sec-bt) | Nav2 (@sec-nav2) | action | goal pose |
+| Nav2 (@sec-nav2) | Base controller | topic | velocity command |
+| Reactive safety (@sec-fsm) | Base controller | topic | velocity override |
+
+The second discipline is **incremental integration**. Rather than assembling every
+component at once and confronting all failure modes simultaneously, one brings the
+system up in layers, verifying each before adding the next: first drive the base under
+teleoperation; then add localization and confirm the pose is stable; then navigation to
+a fixed goal; then perception feeding a world model; then the behaviour tree
+sequencing skills; and only last the language planner on top. Because each addition is
+tested against a known-good foundation, a new failure can be attributed to the newly
+added component, which is the single most valuable property a debugging process can
+have.
+
+::: {.callout-important title="Integrate along the sense–think–act loop"}
+When bringing the system up, follow the loop outward from action to deliberation.
+Establish that the robot can *act* (drive) before asking it to *sense* (localize and
+perceive), and establish that it can sense reliably before asking it to *think*
+(plan). A planning layer built atop an unreliable pose estimate will appear to make
+poor decisions when in fact the fault lies in sensing. Building in loop order ensures
+that each layer rests on a verified one beneath it.
+:::
+
+## Testing, debugging, and evaluation
+
+A system with many concurrent components fails in ways no single component does, and a
+deliberate methodology is needed to find and fix those failures and, ultimately, to
+judge whether the robot works.
+
+**Testing** proceeds at three levels. *Unit tests* exercise a single component against
+fixed inputs — does the detector find a cup in a saved image, does a skill's argument
+check reject an unknown location. *Integration tests* exercise a pair or small group of
+components together — does a goal published to navigation actually move the robot to
+the goal pose. *System tests* exercise the whole robot on a complete task in the
+simulator. Because the language layer is stochastic (@sec-llm), system tests must be
+repeated across many phrasings and initial conditions rather than run once; a single
+success is not evidence of reliability.
+
+**Debugging** uses the sense–think–act loop as its central diagnostic, exactly as
+introduced in @sec-what-is-a-robot. When the robot misbehaves, the loop localizes the
+fault to a stage before any code is read:
+
+- If the robot's *estimate of the world* is wrong — it believes it is somewhere it is
+  not, or fails to see an object that is present — the fault is in **sensing** or
+  perception. Inspect the raw sensor data and the state estimate.
+- If the estimate is correct but the robot *chooses badly* — it plans an absurd
+  sequence, or navigates to the wrong place — the fault is in **thinking**. Inspect the
+  plan the language model produced and the behaviour tree's execution trace.
+- If the decision is correct but *executed poorly* — the plan is right but the robot
+  drives into a wall — the fault is in **acting** or control. Inspect the velocity
+  commands and the controller.
+
+This decomposition transforms an overwhelming question ("why is the robot behaving
+strangely?") into a sequence of localized ones, and it is the reason the paradigm was
+introduced in the first chapter. The standard ROS 2 tooling makes each inspection
+concrete: recording a session to a bag for offline replay, visualizing the pose
+estimate, sensor data, and detections together in RViz, and inspecting the live graph
+of nodes and topics to confirm the information flow matches the interface table above.
+
+**Evaluation** answers a different question from testing: not "does it fail?" but "how
+well does it perform?" A serious evaluation defines quantitative metrics in advance and
+measures them over repeated trials. Useful metrics for the assistant robot include the
+*task success rate* (the fraction of trials in which the complete job is finished
+correctly), *time to completion*, *distance travelled* relative to the optimal path,
+the *number of human interventions or safety overrides* required, and the rate at which
+the language planner produces a valid, grounded plan. Reporting these as averages with
+their variation over many trials — rather than describing a single successful run —
+is what distinguishes an engineering evaluation from a demonstration.
+
+## Documentation and presentation
+
+A capstone project is only as valuable as one's ability to communicate it, whether to
+an instructor, an interviewer, or a collaborator. Documentation and presentation are
+not afterthoughts; they are how the work becomes legible to others and durable to your
+future self.
+
+Effective project documentation includes an **architecture overview** — the layered
+diagram and the interface table, which together let a reader understand the system
+without reading every line of code; **setup and run instructions** precise enough that
+another person can reproduce the result from a clean environment (see @sec-setup);
+**design-decision rationale**, recording not only what was built but why alternatives
+were rejected, which is often the most instructive part; and an honest **evaluation
+section** reporting the metrics above, including failure modes and limitations. A
+maintained code repository with a clear README, of the kind used for the companion
+code throughout this book, is the natural home for all of this.
+
+For **presentation**, a short screen-capture video of the robot completing its task in
+simulation, narrated with reference to the sense–think–act stages, communicates more
+in ninety seconds than pages of prose. It should show not only success but also the
+robot behaving safely when a command is ambiguous or unsafe, since graceful failure is
+itself evidence of sound engineering. Presented this way — architecture, live
+demonstration, honest evaluation — the capstone becomes a genuine portfolio piece that
+demonstrates command of the whole discipline rather than a single trick.
+
+## From simulation to hardware
+
+The robot developed in this book runs entirely in simulation, a deliberate choice that
+allowed every capability to be studied on a laptop without the cost, danger, and
+tedium of physical hardware. Simulation is not merely a convenience, however; it is
+the correct first environment for any robot, because it makes experiments repeatable,
+failures harmless, and iteration fast. The path to real hardware begins by exploiting
+that fact fully — a system that is not robust in simulation will not become robust on a
+real robot.
+
+Moving to hardware nonetheless confronts realities the simulator softens, collectively
+known as the **sim-to-real gap**. Real sensors are noisier and occasionally fail
+outright; real actuators exhibit friction, latency, and wear; timing is less
+predictable; and the physical world contains variety no simulated world fully
+captures. Because the architecture developed here already localizes faults by
+sense–think–act stage and already relies on estimation and recovery rather than on
+perfect information, it transfers more gracefully than a system tuned to a
+frictionless, noise-free world would. The concrete steps of a sim-to-real
+transition — selecting a low-cost robot platform, calibrating its sensors, and
+retuning the stack against real measurements — are treated in @sec-hardware, and the
+learned-policy considerations specific to reinforcement learning were introduced in
+@sec-rl. The capstone is complete in simulation; hardware is the natural, and now
+well-prepared, next step.
+
+## Hands-on project: the intelligent assistant robot
+
+This is the culminating project of the book. Build an autonomous assistant robot that
+accepts a spoken task, perceives its environment, navigates, and completes a
+multi-step job, integrating the work of every previous part under the architecture
+above. Companion code, launch files, and the simulated world are in
+`code/ch17-capstone/`.
+
+A representative target task: on the spoken command "check the kitchen for a cup and
+let me know," the robot plans the job with the language planner (@sec-llm), navigates
+to the kitchen (@sec-nav2) while localizing against its map (@sec-slam) and avoiding
+obstacles reactively (@sec-fsm), detects whether a cup is present (@sec-object-detection),
+and reports the result — all while a safety guardrail supervises. Build it in the loop
+order recommended above.
+
+1. **Bring up the base and sensing.** Launch the simulated robot (@sec-sim), confirm
+   teleoperation, then enable localization and perception and verify in RViz that the
+   pose estimate is stable and detections are correct.
+2. **Add navigation.** Send fixed goals through Nav2 and confirm the robot reaches
+   them and recovers from obstacles.
+3. **Add the behaviour tree.** Wrap navigation, detection, and reporting as skills and
+   sequence a hard-coded multi-step task through the tree of @sec-bt, with recovery
+   branches.
+4. **Add the language planner.** Place the planner of @sec-llm on top, so a
+   natural-language command generates the plan the behaviour tree executes, and enforce
+   the validation and safety guardrail before execution.
+5. **Evaluate.** Run the complete task many times across varied phrasings and initial
+   positions, record the metrics defined above, and document the results and failure
+   modes.
+
+Assess the finished project against the rubric below, which weights integration and
+evaluation — the distinctive skills of this chapter — most heavily.
+
+| Criterion | ⭐ Developing | ⭐⭐ Proficient | ⭐⭐⭐ Exemplary | Weight |
+| --- | --- | --- | --- | :---: |
+| **Integration** | Components run but require manual coordination | Components communicate through defined interfaces; task completes with occasional help | Fully autonomous, robust end-to-end operation across varied conditions | 30% |
+| **Perception & navigation** | Localizes and navigates in ideal conditions | Reliable localization, navigation, and detection with obstacle avoidance | Robust to sensor noise, dynamic obstacles, and detection ambiguity | 20% |
+| **Decision-making & language** | Executes a fixed plan | Language planner produces valid grounded plans for varied commands | Handles compound and ambiguous commands with clarification and recovery | 20% |
+| **Safety & guardrails** | Minimal safety handling | Validates plans and enforces a safety policy | Rejects unsafe/ungrounded commands gracefully; continuous independent safety layer | 15% |
+| **Evaluation & documentation** | Single demo, minimal write-up | Metrics over repeated trials; clear README and diagram | Rigorous quantitative evaluation with failure analysis; portfolio-ready presentation | 15% |
+
+## Extension challenges
+
+The capstone is a foundation that a motivated student can develop into a portfolio
+centrepiece, a competition entry, or a research project. Several directions extend it
+meaningfully.
+
+1. ⭐⭐ **Manipulation.** Add a simulated arm and a `pick`/`place` skill so the robot
+   fetches and delivers objects rather than only reporting on them, turning the
+   assistant into a true mobile manipulator (@sec-anatomy).
+2. ⭐⭐ **Multi-room, long-horizon tasks.** Extend the world to several rooms and issue
+   compound goals ("tidy every room and report what you moved") that stress the
+   planner's decomposition and the behaviour tree's recovery.
+3. ⭐⭐⭐ **Open-vocabulary perception.** Replace or augment the fixed-vocabulary
+   detector with a vision-language model (@sec-llm) so the robot can be asked about
+   objects it was never trained to recognize, and analyse the reliability cost.
+4. ⭐⭐⭐ **Learned components.** Substitute a reinforcement-learning policy (@sec-rl)
+   for a hand-tuned reactive behaviour, and evaluate whether the learned policy
+   improves robustness in cluttered or dynamic environments.
+5. ⭐⭐⭐ **Sim-to-real.** Following @sec-hardware, deploy the stack onto a low-cost
+   physical robot, characterize the sim-to-real gap you encounter, and report what
+   transferred cleanly and what required retuning.
+
+## Summary
+
+A complete intelligent robot is not a set of independent capabilities but a single
+integrated system, and its engineering is dominated by architecture, interfaces,
+integration discipline, and evaluation. Organized along the sense–think–act paradigm
+of @sec-what-is-a-robot, the system layers a slow deliberative planner (@sec-llm) and a
+behaviour-tree executor (@sec-bt) above fast reactive safety and control, resting on a
+sensing layer that fuses estimation (@sec-fusion), localization (@sec-slam), and
+perception (@sec-cv, @sec-object-detection), and acting through navigation (@sec-nav2).
+Integration succeeds when interfaces are explicit and components are brought up
+incrementally in loop order, and debugging succeeds when the sense–think–act loop is
+used to localize faults to a stage. Serious evaluation reports quantitative metrics
+over many trials rather than a single demonstration, and clear documentation and
+presentation turn the result into a portfolio piece. Complete in simulation, the robot
+is well prepared for the sim-to-real transition of @sec-hardware. Having taken a robot
+from a scripted machine to one that perceives, localizes, navigates, decides, learns,
+and reasons with language, you have assembled the whole of the book's subject into one
+working system.
+
+**Key terms:** system architecture, integration, explicit interface, incremental
+integration, coordinate frame, unit test, integration test, system test, sense–think–act
+diagnostic, evaluation metric, task success rate, documentation, sim-to-real gap,
+capstone.

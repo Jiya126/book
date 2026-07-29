@@ -1,0 +1,342 @@
+# Sensor Fusion and State Estimation {#sec-fusion}
+
+::: {.callout-tip title="Learning objectives"}
+By the end of this chapter you will be able to:
+
+- Explain why fusing multiple noisy sensors yields a better estimate than trusting any one.
+- Describe probabilistic filtering as a repeated cycle of belief, prediction, and correction.
+- State the core Kalman filter equations and explain what the extended Kalman filter adds.
+- Fuse wheel odometry and IMU measurements into a single consistent pose estimate.
+- Configure the `robot_localization` package to produce a stable pose for the simulated robot.
+:::
+
+## Introduction
+
+A robot never knows its own state exactly. Where it is, which way it faces, how fast it is
+moving — each of these must be *estimated* from sensors, and every sensor is imperfect.
+Wheel encoders drift as wheels slip; an inertial measurement unit is precise instant to
+instant but accumulates error over time; a GPS receiver is absolutely referenced but
+noisy and slow. The problem of **state estimation** is to combine these flawed
+measurements, together with a model of how the robot moves, into the best possible belief
+about the robot's true state — and to do so continuously, in real time, as new data
+arrives.
+
+This chapter develops the standard solution: probabilistic filtering, and its most
+important instance, the **Kalman filter**. The treatment pairs conceptual intuition with
+the core equations, because state estimation is one of the few places in introductory
+robotics where a modest amount of mathematics repays the effort many times over. The
+probability background is developed in @sec-math, to which the reader new to random
+variables should refer; the running goal here is a stable pose for our simulated
+differential-drive robot, fusing its wheel odometry with an IMU. State estimation is also
+the direct foundation of the localization and SLAM of @sec-slam, which extends the same
+ideas to estimating a map at the same time.
+
+## Why fusion matters
+
+Suppose a robot must know its forward speed. Its wheel encoders give one estimate; its
+IMU, by integrating acceleration, gives another. Each is corrupted by noise, and each has
+a characteristic *failure mode*. The encoders are reliable over long intervals but wrong
+whenever a wheel slips. The IMU is accurate over short intervals but *drifts*: small
+errors in acceleration, integrated over time, grow without bound. Neither sensor alone is
+trustworthy across all conditions.
+
+**Sensor fusion** exploits the fact that these errors are, to a useful degree,
+*independent*. When two noisy measurements of the same quantity disagree, their errors
+tend not to coincide, so a weighted combination lands closer to the truth than either
+measurement — and, importantly, is *more certain* than either. The complementary strengths
+matter as much as the reduced noise: fusing the IMU (good short-term, drifting long-term)
+with the encoders (good long-term, wrong on slip) yields an estimate that is trustworthy
+on *both* timescales, which neither sensor achieves alone.
+
+::: {.callout-note title="Definition"}
+**Sensor fusion** is the combination of measurements from multiple sensors to produce an
+estimate of a quantity that is more accurate and more certain than any single sensor could
+provide, by exploiting the redundancy and complementary characteristics of the sensors.
+:::
+
+::: {.callout-important title="The principle behind fusion"}
+The central insight is quantitative, not merely qualitative: two independent noisy
+estimates should be combined *in proportion to their certainty*. A confident measurement
+should pull the result toward itself more strongly than an uncertain one. Making this idea
+precise — representing each estimate as a probability distribution and combining
+distributions rather than numbers — is exactly what the Kalman filter does.
+:::
+
+## Probability and filtering intuition
+
+The key conceptual move is to stop treating the robot's state as a single number and start
+treating it as a **belief**: a probability distribution over all the states the robot might
+be in. A belief captures not just a best guess but the *uncertainty* around it. A sharply
+peaked distribution means "I am quite sure I am here"; a broad one means "I am somewhere in
+this region." Fusion, in this language, is the combination of beliefs.
+
+A **filter** maintains this belief over time through a repeating two-step cycle, driven by
+the two things that happen to a moving robot: it acts, and it observes.
+
+1. **Predict.** When the robot moves — commanded, say, to drive forward — a *motion model*
+   advances the belief accordingly. Because motion is itself imperfect (wheels slip, commands
+   are not executed exactly), this step *increases* uncertainty: the belief shifts in the
+   direction of travel and spreads out. Prediction alone, repeated, is dead reckoning, and its
+   ever-growing uncertainty is precisely the drift described above.
+
+2. **Correct.** When a sensor delivers a measurement, the filter uses it to *sharpen* the
+   belief. The measurement, itself uncertain, is combined with the predicted belief in
+   proportion to their relative certainties, yielding a new belief that is more concentrated
+   than either input. This step *reduces* uncertainty.
+
+```{mermaid}
+%%| label: fig-kalman-loop
+%%| fig-cap: "The predict–correct cycle of the Kalman filter: the motion model predicts, the measurement corrects, and the belief is carried forward."
+%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '18px'}, 'flowchart': {'curve': 'basis', 'nodeSpacing': 55, 'rankSpacing': 85, 'diagramPadding': 26, 'padding': 16, 'useMaxWidth': true}}}%%
+flowchart LR
+  CMD["Motion command<br/><small>control input</small>"]:::ext --> PR
+  subgraph FILTER["Recursive belief update"]
+    direction LR
+    PR["Predict<br/><small>motion model &middot; uncertainty grows</small>"]:::think -->|"prior belief"| CO["Correct<br/><small>measurement update &middot; uncertainty shrinks</small>"]:::decide
+    CO -->|"posterior belief"| PR
+  end
+  IMU["IMU<br/><small>accel, gyro</small>"]:::sense --> CO
+  ODOM["Wheel odometry"]:::sense --> CO
+  CO --> EST["Fused state estimate<br/><small>pose + velocity</small>"]:::act
+  classDef sense fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20,stroke-width:2px;
+  classDef think fill:#E3F2FD,stroke:#1565C0,color:#0D47A1,stroke-width:2px;
+  classDef decide fill:#FFF8E1,stroke:#F9A825,color:#E65100,stroke-width:2px;
+  classDef act fill:#FFE0B2,stroke:#EF6C00,color:#E65100,stroke-width:2px;
+  classDef ext fill:#ECEFF1,stroke:#546E7A,color:#263238,stroke-width:2px;
+  style FILTER fill:#FAFAFA,stroke:#BDBDBD,color:#424242;
+```
+
+::: {.callout-note title="Definition"}
+A **filter** is an algorithm that recursively maintains a belief about a system's state,
+alternating a **prediction** step that advances the belief through a motion model with a
+**correction** step that refines it using sensor measurements.
+:::
+
+This predict–correct cycle is the same closed loop as sense–think–act, viewed through a
+probabilistic lens: prediction is the robot's model of the consequences of its own action,
+correction is its incorporation of sensing, and the maintained belief is what the *think*
+stage reasons over. Every filter in robotics, from the Kalman filter to the particle
+filters behind SLAM, is a specific realization of this cycle. @fig-kalman-loop summarizes
+the cycle.
+
+## The Kalman and Extended Kalman filter
+
+The **Kalman filter** is the exact, optimal realization of the predict–correct cycle under
+two assumptions: that the system is *linear* (state evolves and is measured through linear
+functions) and that all noise is *Gaussian*. Under these assumptions every belief is a
+Gaussian distribution, fully described by a *mean* $\mathbf{x}$ (the best estimate) and a
+*covariance* $P$ (the uncertainty). The filter's job is to propagate these two quantities.
+
+The system is specified by a state-transition matrix $F$ (how the state evolves each step),
+a control-input matrix $B$ acting on the command $\mathbf{u}$, and a measurement matrix $H$
+(how the state maps to what the sensor reports). Process noise has covariance $Q$ and
+measurement noise has covariance $R$.
+
+**Predict.** The state is advanced by the motion model, and the covariance grows by the
+process noise:
+
+$$
+\hat{\mathbf{x}}^- = F\hat{\mathbf{x}} + B\mathbf{u}, \qquad
+P^- = F P F^\top + Q.
+$$
+
+**Correct.** Given a measurement $\mathbf{z}$, the filter forms the *innovation*
+$\mathbf{z} - H\hat{\mathbf{x}}^-$ — the discrepancy between what was measured and what the
+prediction expected — and computes the **Kalman gain** $K$, which decides how much to trust
+that discrepancy:
+
+$$
+K = P^- H^\top \left( H P^- H^\top + R \right)^{-1},
+$$
+$$
+\hat{\mathbf{x}} = \hat{\mathbf{x}}^- + K\left( \mathbf{z} - H\hat{\mathbf{x}}^- \right),
+\qquad
+P = (I - K H)\,P^-.
+$$
+
+The Kalman gain is the mathematical form of the fusion principle stated earlier. Inspect
+its structure: when measurement noise $R$ is large (an unreliable sensor), $K$ is small and
+the correction barely moves the prediction; when $R$ is small relative to the prediction's
+uncertainty $P^-$, $K$ is large and the filter leans heavily on the measurement. The gain
+*automatically* weights the two sources of information by their relative certainties, exactly
+as the fusion principle demands, and it does so afresh on every cycle as the uncertainties
+evolve.
+
+::: {.callout-note title="Definition"}
+The **Kalman gain** is the factor, recomputed each cycle, that determines how strongly a new
+measurement corrects the predicted belief. It is large when the measurement is trustworthy
+relative to the prediction, and small when it is not.
+:::
+
+### The extended Kalman filter
+
+The Kalman filter's assumption of linearity is violated by almost every real robot. A
+differential-drive robot's pose evolves through sine and cosine of its heading — its motion
+model is nonlinear — and many sensors relate to the state nonlinearly as well. The
+**extended Kalman filter (EKF)** adapts the Kalman filter to such systems.
+
+The EKF's idea is *local linearization*. At each step it replaces the nonlinear motion and
+measurement functions with their linear approximations — the tangent, given by the matrix of
+partial derivatives (the *Jacobian*) evaluated at the current estimate — and then applies
+the ordinary Kalman equations to that approximation. The predict step propagates the mean
+through the true nonlinear function while propagating the covariance through the Jacobian:
+
+$$
+\hat{\mathbf{x}}^- = f(\hat{\mathbf{x}}, \mathbf{u}), \qquad
+P^- = F_J P F_J^\top + Q,
+$$
+
+where $f$ is the nonlinear motion model and $F_J$ is its Jacobian. The correction step is
+identical in form to the linear case, with the measurement Jacobian $H_J$ in place of $H$.
+
+::: {.callout-important title="What the EKF buys and what it costs"}
+The EKF extends optimal-in-the-linear-case estimation to the nonlinear systems that real
+robots actually are, which is why it is the default choice — and the engine inside the
+`robot_localization` package used below. The cost is that linearization is only an
+*approximation*: when the system is strongly nonlinear or the uncertainty is large, the
+tangent is a poor stand-in for the true function and the estimate can degrade or diverge.
+This limitation motivates the particle filters that appear in @sec-slam, which represent
+belief by samples and make no linearity assumption at all.
+:::
+
+A minimal, readable one-dimensional Kalman update — estimating a scalar such as forward
+speed — makes the cycle concrete and strips away the matrix bookkeeping:
+
+```python
+def kalman_step(x, P, z, u, F, B, H, Q, R):
+    # Predict.
+    x = F * x + B * u
+    P = F * P * F + Q
+    # Correct.
+    y = z - H * x                 # innovation
+    K = P * H / (H * P * H + R)   # Kalman gain
+    x = x + K * y
+    P = (1 - K * H) * P
+    return x, P
+```
+
+## Fusing IMU and odometry
+
+The abstract filter now meets the concrete sensors of our robot. Two sources report on its
+motion, and their characteristics are complementary in exactly the way fusion rewards.
+
+**Wheel odometry** integrates the wheel encoders through the robot's kinematic model to
+estimate how far and which way it has traveled. It is smooth and, absent slip, accurate over
+long distances, but it has no absolute reference and drifts slowly, and it is defeated
+entirely by wheel slip, since a spinning wheel reports motion the robot did not make.
+
+**The IMU** measures linear acceleration and angular velocity directly. Its angular-rate
+measurement gives an excellent short-term estimate of heading change — better than
+odometry's — but integrating acceleration to position amplifies noise, so IMU-derived
+position drifts quickly.
+
+Fused, they cover each other's weaknesses: odometry anchors position over the long run while
+the IMU stabilizes orientation and bridges the moments when a wheel slips. The result is a
+pose estimate smoother and more reliable than either sensor produces alone — the concrete
+payoff of the fusion principle.
+
+::: {.callout-note title="A note on frames"}
+Fusion presupposes that all measurements are expressed consistently in the transform tree of
+@sec-sim, and that each carries an accurate timestamp and a *covariance* declaring its
+uncertainty. The filter's weighting is only as good as the covariances it is given; a sensor
+that overstates its own certainty will be over-trusted and can corrupt the estimate.
+:::
+
+## The `robot_localization` package
+
+Implementing and tuning an EKF by hand is instructive but rarely necessary, because ROS 2
+provides a mature, well-tested implementation: the **`robot_localization`** package. Its
+`ekf_node` runs an extended Kalman filter that fuses an arbitrary number of sensor inputs —
+odometry, IMU, and others — into a single continuous state estimate, published as an odometry
+message and as a transform in the TF tree.
+
+::: {.callout-note title="Definition"}
+**`robot_localization`** is a ROS 2 package providing configurable EKF and UKF nodes that
+fuse multiple sensor sources into a consistent state estimate, publishing the fused pose and
+the associated transform.
+:::
+
+The node is configured, not programmed. Each sensor is declared as an input, and a boolean
+mask specifies *which components* of that sensor's message the filter should trust — the key
+to fusion in practice. From wheel odometry one typically accepts the planar velocities and
+ignores its absolute orientation; from the IMU one accepts the yaw and angular velocity and
+ignores its noisy position. Each sensor thus contributes only what it measures well, and the
+filter combines those contributions.
+
+```yaml
+ekf_filter_node:
+  ros__parameters:
+    frequency: 30.0
+    two_d_mode: true            # planar robot: ignore roll, pitch, z
+    odom_frame: odom
+    base_link_frame: base_link
+    world_frame: odom
+
+    odom0: /wheel/odometry
+    # Trust x, y position and yaw from wheel odometry.
+    odom0_config: [true,  true,  false,
+                   false, false, true,
+                   false, false, false,
+                   false, false, false,
+                   false, false, false]
+
+    imu0: /imu/data
+    # Trust yaw and yaw-rate from the IMU; ignore its acceleration-derived position.
+    imu0_config: [false, false, false,
+                  false, false, true,
+                  false, false, false,
+                  false, false, true,
+                  false, false, false]
+```
+
+The fifteen-element configuration vectors correspond to the pose (x, y, z; roll, pitch, yaw),
+its velocities, and the linear accelerations; `true` admits that component into the fusion.
+Enabling `two_d_mode` tells the filter to ignore the out-of-plane dimensions, which is exactly
+right for our planar robot and prevents sensor noise in those dimensions from disturbing the
+estimate.
+
+## Hands-on project: stable pose estimation
+
+The objective is to produce a smooth, drift-reduced pose for the simulated robot by fusing
+its wheel odometry and IMU with `robot_localization`. Companion code, configuration, and
+launch files are in `code/ch09-fusion/`.
+
+Ensure the simulated robot publishes both wheel odometry (an `Odometry` message with a
+sensible covariance) and IMU data (an `Imu` message). Configure and launch an `ekf_node`
+along the lines above, mapping its inputs to those two topics and selecting from each the
+components it measures well. The node will publish a fused `odometry/filtered` topic and the
+`odom` → `base_link` transform.
+
+Evaluate the result by driving the robot — ideally on a path that returns to its start — and
+comparing three traces in RViz: raw wheel odometry, raw IMU-integrated pose, and the fused
+estimate. The fused trace should be visibly smoother than the raw IMU and less prone to the
+heading drift of raw odometry, and it should return closer to the true starting pose than
+either. The exercises then stress the filter deliberately, which is where its behaviour is
+most instructive.
+
+## Exercises
+
+1. ⭐ Visualize raw versus fused pose. Record the wheel-odometry pose, the IMU-integrated pose, and the `robot_localization` output for the same run, and describe qualitatively how the fused estimate differs from each input.
+2. ⭐⭐ Inject sensor noise and observe the filter's response. Increase the noise on one sensor — and correspondingly its declared measurement covariance — and explain, in terms of the Kalman gain, why the filter relies on it less and how the fused estimate changes.
+3. ⭐⭐⭐ Simulate a sensor dropout and analyze recovery. Cut off one sensor's data for several seconds while the robot moves, and study what the filter does during the outage and how it recovers when the data returns. Relate the growth of uncertainty during the dropout to the prediction step and its collapse afterward to the correction step.
+
+## Summary
+
+No sensor reports a robot's state exactly, so the state must be estimated by fusing
+imperfect measurements with a model of the robot's motion. Sensor fusion improves on any
+single sensor by combining independent, complementary measurements in proportion to their
+certainty. The framework for doing so is probabilistic filtering: maintaining a *belief* — a
+distribution over states — through a repeating cycle of *prediction*, which advances the
+belief through a motion model and increases uncertainty, and *correction*, which sharpens it
+with measurements. The Kalman filter realizes this cycle exactly for linear, Gaussian
+systems, its Kalman gain weighting prediction against measurement by their relative
+certainties; the extended Kalman filter carries the method to the nonlinear systems real
+robots present, by local linearization. Fusing drift-prone but short-term-accurate IMU data
+with long-term-accurate but slip-prone wheel odometry yields a pose estimate trustworthy on
+both timescales, and the `robot_localization` package provides a configurable EKF that does
+exactly this in ROS 2. This estimated state is the foundation on which the localization and
+mapping of @sec-slam build.
+
+**Key terms:** state estimation, sensor fusion, belief, probabilistic filter, prediction,
+correction, Kalman filter, covariance, Kalman gain, innovation, extended Kalman filter,
+Jacobian, linearization, wheel odometry, IMU, robot_localization.

@@ -1,0 +1,22 @@
+# Quarto build output
+/_output/
+/.quarto/
+*.tex
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ROS 2 build artifacts
+build/
+install/
+log/
+
+# OS / editor
+.DS_Store
+*.swp
+.vscode/
+
+**/*.quarto_ipynb

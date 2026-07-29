@@ -1,0 +1,90 @@
+# Preface {.unnumbered}
+
+## Who this book is for
+
+*Building Intelligent Robots* is written for college students — roughly second- to
+fourth-year engineering and computer science undergraduates — who want to understand
+not just how to move a robot, but how to make it **intelligent**: how it senses the
+world, decides what to do, and learns to do it better.
+
+You do **not** need prior robotics experience. You should be comfortable with basic
+Python, comfortable enough with a Linux terminal to run commands, and have seen
+first-year calculus and linear algebra. Everything else is built up from scratch.
+
+## What makes this book different
+
+Most robotics books fall into one of two camps: dense theory texts that never quite
+reach a running robot, and code-only cookbooks that never explain *why*. This book is
+a **bridge** — enough theory to understand what you are doing, organized around
+**buildable projects** so that you finish every chapter with something that works.
+
+Three commitments run through the whole book:
+
+- **Simulation-first.** All you need is a laptop. We build everything in Gazebo and
+  RViz, with NVIDIA Isaac Sim introduced for the advanced learning chapters, and an
+  optional real-hardware track described in the appendices.
+- **Project-driven.** Every chapter ends with a hands-on project and a set of graded
+  exercises, and every part ends with a robot that has gained a genuinely new
+  capability.
+- **A single narrative arc.** The whole book tells one story: a plain, unthinking
+  robot gradually becomes intelligent — gaining senses (Part III), learning to move
+  with purpose (Part IV), making decisions (Part V), improving from experience
+  (Part VI), and finally reasoning with language and foundation models (Part VII).
+
+## How the book is organized
+
+The book is divided into seven parts that build on one another, followed by
+appendices with setup guides, refreshers, and a path to real hardware.
+
+- **Part I — Foundations** defines what a robot is, tours its physical anatomy, and
+  assembles the small toolkit of mathematics — coordinate frames, transforms, and
+  probability — that everything later depends on.
+- **Part II — ROS 2: The Robot's Nervous System** introduces the middleware that ties
+  a robot together: nodes, topics, services, and actions, and how to describe and
+  simulate a robot in Gazebo and RViz.
+- **Part III — Perception: Giving Robots Senses** turns raw sensor data into meaning,
+  moving from classical computer vision through deep-learning object detection to
+  fusing several sensors into a single, reliable state estimate.
+- **Part IV — Navigation: Moving with Purpose** shows how a robot builds a map and
+  locates itself within it (SLAM), then plans and follows collision-free paths to a
+  goal with Nav2.
+- **Part V — Decision-Making: The Robot's Brain** organizes those capabilities into
+  coherent behaviour, beginning with reflexes and finite state machines and advancing
+  to behaviour trees and task planning.
+- **Part VI — Learning: Robots That Improve** shows how a robot gets better from data:
+  the foundations of machine learning applied to robot problems, then reinforcement
+  learning for control.
+- **Part VII — The Frontier: Modern AI-Powered Robots** connects robots to language
+  and foundation models (LLMs and VLMs) and ends with a capstone that integrates the
+  whole book into one intelligent system.
+
+The **appendices** collect an environment setup and troubleshooting guide, Python and
+Linux refreshers, a mathematics reference, a track for moving from simulation to real
+hardware, and pointers on where to go next.
+
+## Conventions
+
+- **Code** is shown in monospaced blocks, with the primary examples in **Python**;
+  **C++** appears where ROS 2 conventions make it the natural choice.
+- **New terms** are set in **bold** where they are first defined, and each chapter
+  ends with a short list of key terms.
+- **Exercises** are marked by difficulty: ⭐ introductory, ⭐⭐ intermediate,
+  and ⭐⭐⭐ challenge.
+
+## Companion code
+
+All source code, simulation worlds, and reference solutions live in the `code/`
+directory of this project's repository, organized into one subfolder per chapter.
+Each project points you to the folder it uses, so you can run an example first and
+read the explanation second, or the other way around.
+
+## Before you begin
+
+Robotics rewards patience and curiosity in equal measure. Read with a terminal open,
+run every project, and break things on purpose — a robot that behaves unexpectedly is
+the best teacher you will find. Work the exercises, and treat each chapter's project
+as a starting point to modify rather than a finish line. By the last chapter you will
+have built, piece by piece, a robot that senses, decides, learns, and responds to
+language — and, more valuable still, you will understand how each piece works.
+
+Let's begin.

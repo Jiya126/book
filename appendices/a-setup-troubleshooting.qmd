@@ -1,0 +1,148 @@
+# Environment Setup & Troubleshooting {#sec-setup}
+
+This appendix explains *what* software the book requires, *why* each component is
+needed, and how the pieces fit together. It deliberately does not reproduce
+step-by-step installation commands. The robotics toolchain evolves quickly — ROS 2
+publishes a new distribution annually, and Gazebo, the simulators, and their
+dependencies change with it — so any commands printed here would age faster than the
+rest of the book. Instead, each component is accompanied by a link to its official
+documentation, which is maintained against the current release. Follow those pages for
+exact commands, and use the context below to understand what you are installing and to
+diagnose problems when they arise.
+
+## The overall stack
+
+The projects in this book run entirely in simulation on a single Linux computer. The
+software stack has four layers, installed in order:
+
+1. A Linux operating system (Ubuntu).
+2. ROS 2, the robotics middleware (@sec-ros2-start), which includes RViz.
+3. A simulator — Gazebo for most of the book, and optionally NVIDIA Isaac Sim for the
+   reinforcement-learning chapter (@sec-rl).
+4. A Python environment with the additional libraries the companion code uses.
+
+Each layer depends on the one below it, and version compatibility between layers
+matters: a given ROS 2 distribution targets a specific Ubuntu release and a specific
+Gazebo version. The single most important rule of setup is therefore to **choose one
+ROS 2 distribution and let it dictate the versions of everything else.**
+
+## Operating system
+
+ROS 2 is developed primarily for **Ubuntu Linux**, and every tool in this book is
+best supported there. Use the Ubuntu release that the current ROS 2 long-term-support
+(LTS) distribution targets; the ROS 2 installation page states this pairing
+explicitly.
+
+- Ubuntu downloads and installation guide: <https://ubuntu.com/download/desktop> and <https://ubuntu.com/tutorials/install-ubuntu-desktop>
+
+If your primary machine runs Windows or macOS, the recommended path is to run Ubuntu
+in a virtual machine or, for Windows, under WSL 2, though native Linux gives the
+smoothest experience with simulation and graphics. Alternatively, the Docker approach
+described below sidesteps the operating-system question almost entirely.
+
+## ROS 2
+
+ROS 2 is the backbone of every chapter from Part II onward. Install the current LTS
+distribution, which is supported for several years and is what the companion code
+targets. The official installation documentation gives the exact, version-correct
+commands for both binary (recommended) and source installation.
+
+- ROS 2 documentation home: <https://docs.ros.org>
+- ROS 2 installation (select the current LTS distribution): <https://docs.ros.org/en/rolling/Installation.html>
+- ROS 2 tutorials (a valuable complement to Part II): <https://docs.ros.org/en/rolling/Tutorials.html>
+
+::: {.callout-important title="Sourcing the environment"}
+The most common beginner problem is not an installation failure but a *sourcing*
+failure: ROS 2 commands are unavailable, or the shell cannot find your packages,
+because the setup file has not been sourced in that terminal. As explained in
+@sec-ros2-start, every new terminal must source the ROS 2 setup file (and, for your
+own code, your workspace's setup file) before `ros2` commands will work. Adding the
+system source line to your shell startup file (`~/.bashrc`) makes this automatic; your
+own workspace is normally sourced manually. If a `ros2` command reports "command not
+found," suspect sourcing before anything else.
+:::
+
+The additional ROS 2 packages used in later chapters — `slam_toolbox` (@sec-slam),
+the Nav2 navigation stack (@sec-nav2), `robot_localization` (@sec-fusion), and
+`ros2_control` (@sec-sim) — are installed the same way as any ROS 2 package. Their
+documentation is the authoritative reference for both installation and configuration:
+
+- Nav2 (navigation): <https://docs.nav2.org>
+- SLAM Toolbox: <https://github.com/SteveMacenski/slam_toolbox>
+- robot_localization: <https://github.com/cra-ros-pkg/robot_localization>
+- ros2_control: <https://control.ros.org>
+
+## Gazebo and RViz
+
+Two distinct tools are used constantly and are easy to confuse (@sec-sim). **RViz** is
+a *visualizer*: it displays what the robot believes — sensor readings, coordinate
+frames, maps, planned paths — and ships with ROS 2, so no separate installation is
+needed. **Gazebo** is a *simulator*: it computes a synthetic physical world with which
+the robot interacts, generating the sensor data the rest of the stack consumes. Gazebo
+is installed separately, in the version paired with your ROS 2 distribution, together
+with the integration package that bridges the two.
+
+- Gazebo documentation: <https://gazebosim.org/docs>
+- ROS 2 / Gazebo integration (`ros_gz`): <https://github.com/gazebosim/ros_gz>
+
+## NVIDIA Isaac Sim (optional)
+
+The reinforcement-learning chapter (@sec-rl) uses NVIDIA Isaac Sim and Isaac Lab for
+large-scale parallel simulation. This is **optional** and has substantial hardware
+requirements — a recent NVIDIA GPU in particular — so it is not needed for the rest of
+the book. If you intend to work through the RL project at scale, consult:
+
+- Isaac Sim: <https://developer.nvidia.com/isaac/sim>
+- Isaac Lab (RL environments and workflows): <https://isaac-sim.github.io/IsaacLab/>
+
+## Python environment
+
+The companion code uses a small number of Python libraries beyond ROS 2's own Python
+client (`rclpy`). These are listed in `code/requirements.txt` and include NumPy and
+Matplotlib (@sec-math), OpenCV (@sec-cv), and — for the learning chapters —
+scikit-learn, Gymnasium, and Stable-Baselines3 (@sec-ml-foundations, @sec-rl).
+
+Install these in a way that does not disturb the Python packages ROS 2 itself relies
+on. A virtual environment is the standard practice; be aware that mixing a virtual
+environment with ROS 2's Python packages requires some care, which the ROS 2
+documentation addresses.
+
+- Python virtual environments: <https://docs.python.org/3/library/venv.html>
+- Package installation with pip: <https://pip.pypa.io/en/stable/getting-started/>
+
+Note that ROS 2 packages themselves are **not** installed with pip; they are installed
+through the system package manager as part of the ROS 2 distribution. Only the
+supplementary libraries above use pip.
+
+## The Docker alternative
+
+If configuring the stack natively proves troublesome, or if you want an environment
+identical to a classmate's or the author's, **Docker** provides a reproducible
+container with a fixed operating system, ROS 2 distribution, and dependency set. The
+official ROS Docker images are a convenient starting point, and running graphical
+tools such as RViz and Gazebo from a container is well documented.
+
+- Install Docker: <https://docs.docker.com/get-docker/>
+- Official ROS Docker images: <https://hub.docker.com/_/ros>
+- ROS 2 with Docker (tutorial): <https://docs.ros.org/en/rolling/How-To-Guides/Setup-ROS-2-with-VSCode-and-Docker-Container.html>
+
+## Troubleshooting checklist
+
+When something does not work, the sense–think–act discipline of @sec-what-is-a-robot
+has a setup analogue: isolate which layer of the stack is at fault before changing
+anything. The following checks resolve the majority of early problems.
+
+| Symptom | Most likely cause | First thing to check |
+| --- | --- | --- |
+| `ros2: command not found` | ROS 2 not sourced in this terminal | Source the setup file; check `~/.bashrc` |
+| Your package/node is not found | Workspace not built or not sourced | Rebuild, then source the workspace setup file |
+| Nodes cannot see each other's topics | Mismatched domain or QoS | Check `ROS_DOMAIN_ID`; review QoS (@sec-ros2-comms) |
+| Simulation and nodes disagree on time | `use_sim_time` not set | Launch nodes with `use_sim_time:=true` |
+| RViz shows nothing / "no transform" | Missing or stale TF frames | Inspect the TF tree (@sec-sim) |
+| Gazebo will not start or renders blank | Graphics/driver or version mismatch | Verify GPU drivers; confirm Gazebo–ROS 2 version pairing |
+
+For anything not covered here, the ROS community forums and answers site are the
+definitive places to search, as most errors have been encountered before:
+
+- ROS community forum: <https://discourse.ros.org>
+- ROS answers (Q&A): <https://robotics.stackexchange.com>

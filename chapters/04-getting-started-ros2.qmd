@@ -1,0 +1,360 @@
+# Getting Started with ROS 2 {#sec-ros2-start}
+
+::: {.callout-tip title="Learning objectives"}
+By the end of this chapter you will be able to:
+
+- Explain why a robot's software is built from many communicating programs and why that structure requires middleware.
+- Describe what distinguishes ROS 2 from ROS 1 — its DDS foundation, real-time suitability, and security model — and account for the community's migration.
+- Install a ROS 2 distribution, source its environment correctly, and recognize the failure that follows when the environment is not sourced.
+- Reason about the ROS 2 computation graph as a runtime object and inspect it with the `ros2` command-line tools.
+:::
+
+## Introduction
+
+The preceding part of this book established what a robot is and what it is made of.
+This part turns to the software that binds those parts into a working system. A robot
+of any sophistication is not a single program but a collection of programs running
+concurrently: one reads a laser scanner, another estimates the robot's position, a
+third plans a path, a fourth drives the wheels. These programs must exchange data
+continuously, run on possibly different processors, start and stop independently, and
+be developed by different people — often in different languages. Coordinating them is
+a problem in its own right, distinct from any single robotics algorithm, and it is the
+problem that the Robot Operating System addresses.
+
+This chapter introduces ROS 2, the framework used throughout the remainder of the
+book. It is deliberately foundational: it explains why such a framework is needed at
+all, what ROS 2 provides, how it differs from its widely deployed predecessor, and how
+to install it and take the first steps. The concepts introduced here — nodes, topics,
+and the computation graph — are developed rigorously in @sec-ros2-comms and are relied
+upon by every project from @sec-sim onward.
+
+## Why a robot needs middleware
+
+Consider the simulated wheeled robot that serves as this book's running example. To
+navigate a room it must, at minimum, read wheel encoders and a laser scanner, fuse
+those readings into an estimate of its pose, consult a map, plan a trajectory, and
+send velocity commands to its motors. Each of these is a substantial piece of
+software with its own update rate, its own dependencies, and its own failure modes.
+
+One could imagine writing all of this as a single monolithic program with one control
+loop. In practice this approach fails to scale for several reasons. The components run
+at different rates — a laser might publish at 10 Hz while a motor controller expects
+commands at 50 Hz — so forcing them into one loop couples them artificially. A fault in
+one component crashes the entire program. Reusing a component in another robot means
+disentangling it from everything around it. And distributing the computation across
+several machines, or mixing Python and C++, becomes intractable.
+
+The established solution is to structure the system as many small programs, each
+responsible for one task, that communicate through a shared infrastructure. That
+infrastructure — the software layer that sits between the operating system and the
+application code and lets independent programs discover one another and exchange data
+— is called **middleware**.
+
+::: {.callout-note title="Definition"}
+**Middleware** is a software layer that provides communication and coordination
+services to distributed application components, abstracting away the details of the
+underlying network and operating system. In robotics, middleware lets independently
+written programs exchange typed messages without knowing one another's location,
+language, or lifetime.
+:::
+
+ROS 2 is not, despite its name, an operating system. It runs on top of a conventional
+operating system, typically Linux. It is more accurately described as a **robotics
+middleware framework**: a communication layer together with a large ecosystem of
+build tools, conventions, and reusable packages for common robotics tasks. The
+communication layer is what we examine first, because it is the part that shapes how
+every ROS 2 program is written.
+
+## From ROS 1 to ROS 2
+
+The original Robot Operating System, now called ROS 1, was created in 2007 and became
+the de facto standard for robotics research over the following decade. Its central
+design decision was a **custom communication system** built around a single special
+process, the *ROS master*, which maintained a registry of every program and brokered
+the connections between them. This design was simple and effective for a single robot
+on a single reliable network, which described most research laboratories.
+
+As ROS 1 was adopted for products rather than experiments, three limitations of that
+design became pressing.
+
+First, the ROS master is a **single point of failure**. If it stops, no new
+connections can be established, and the entire system's ability to reconfigure
+collapses. A commercial robot that must run for years without a central coordinator
+cannot tolerate this.
+
+Second, ROS 1 offered **no real-time guarantees and weak support for constrained or
+unreliable networks**. Its transport was not designed for the deterministic timing
+that safety-critical control loops require, nor for lossy wireless links or fleets of
+robots sharing a network.
+
+Third, ROS 1 had **essentially no security**. Any program that could reach the network
+could read any data and inject any command. This is acceptable in a laboratory and
+unacceptable in a deployed product.
+
+ROS 2 was designed from these lessons. Its defining change is the replacement of the
+custom transport and central master with an industry-standard communication protocol:
+the **Data Distribution Service (DDS)**.
+
+### DDS and the disappearance of the master
+
+DDS is a mature, standardized publish–subscribe protocol used in aerospace, defence,
+and industrial systems. Adopting it gives ROS 2 several properties directly:
+
+- **No central master.** DDS uses *automatic discovery*: each participant announces
+  itself on the network, and participants find one another peer-to-peer. Any program
+  can start or stop at any time, in any order, without a coordinator. This removes the
+  single point of failure that constrained ROS 1.
+
+- **Configurable Quality of Service (QoS).** DDS lets each communication link specify
+  policies governing reliability, history, and timing — for example, whether messages
+  must be delivered reliably or may be dropped under load. This makes ROS 2 usable both
+  for lossy sensor streams and for critical commands, a distinction developed in
+  @sec-ros2-comms.
+
+- **Real-time suitability.** DDS implementations and the ROS 2 client layer are
+  designed to support deterministic, low-latency communication, making ROS 2 a
+  credible foundation for control loops that ROS 1 could not serve.
+
+- **Security.** The DDS-Security standard provides authentication, encryption, and
+  access control. ROS 2 exposes this as *SROS 2*, so a deployed system can require
+  that participants prove their identity and can encrypt traffic — infeasible in
+  ROS 1.
+
+::: {.callout-important title="Why the migration matters to you"}
+ROS 1 reached its final release and its official support has ended; new robotics work
+targets ROS 2. Understanding *why* ROS 2 is structured as it is — peer-to-peer
+discovery, per-link QoS, no master — is not historical trivia. These properties
+explain behaviours you will encounter directly: why two nodes on the same network find
+each other with no configuration, why a subscriber sometimes misses the first few
+messages a publisher sends, and why nodes can be launched in any order. Each is a
+consequence of the DDS foundation introduced here.
+:::
+
+The following table summarizes the contrast.
+
+| Aspect | ROS 1 | ROS 2 |
+| --- | --- | --- |
+| Discovery | Central ROS master | Peer-to-peer via DDS |
+| Transport | Custom (TCPROS/UDPROS) | DDS (standardized) |
+| Quality of Service | Fixed | Configurable per link |
+| Real-time support | Limited | Designed for it |
+| Security | None built in | Authentication and encryption (SROS 2) |
+| Supported languages | C++, Python | C++, Python, and others |
+
+The remainder of this book uses ROS 2 exclusively, and "ROS" should be read as "ROS 2"
+throughout unless stated otherwise.
+
+## Installing ROS 2
+
+ROS 2 is released as a series of named **distributions**, each supported for a fixed
+period. Some are designated **long-term support (LTS)** releases, supported for
+several years and intended for stable development; others are shorter-lived and track
+newer features. For coursework and for the projects in this book, install the current
+LTS distribution. The most reliable and secure method on Linux is the official
+distribution's binary packages; the full procedure, including operating-system
+prerequisites and common troubleshooting, is given in @sec-setup. The essential steps
+are the following.
+
+```bash
+# Add the ROS 2 apt repository (see @sec-setup for key setup), then:
+sudo apt update
+sudo apt install ros-<distro>-desktop
+```
+
+Here `<distro>` is the codename of the current LTS distribution (for example,
+`jazzy`). The `desktop` variant includes the core libraries together with common
+tools, visualization, and demo programs used in this chapter.
+
+### Sourcing the environment
+
+ROS 2 does not install itself into the shell's default search paths. Instead, each
+distribution provides a *setup script* that, when executed by the shell, adds ROS 2's
+executables and libraries to the environment for that shell session. This step is
+called **sourcing** the environment.
+
+```bash
+source /opt/ros/<distro>/setup.bash
+```
+
+Running this command modifies only the current terminal. Every new terminal starts
+without ROS 2 on its path and must source the setup script again before any `ros2`
+command will work.
+
+::: {.callout-important title="The most common beginner mistake"}
+By a wide margin, the most frequent problem new ROS 2 users encounter is a terminal in
+which the environment has not been sourced. The symptom is unmistakable:
+
+```text
+$ ros2 run demo_nodes_cpp talker
+ros2: command not found
+```
+
+or, after a workspace is built, a package that "cannot be found" even though it plainly
+exists. Before diagnosing anything more exotic, confirm that the current terminal has
+sourced the setup script. Because this must be done in every new shell, many users add
+the `source` line to their shell startup file (`~/.bashrc`) so that it runs
+automatically. Do this deliberately: it is convenient for a single-distribution
+machine but can cause confusion on a machine with several distributions installed.
+:::
+
+The same sourcing mechanism applies to workspaces you build yourself, which layer your
+own packages on top of the base installation. Workspaces are introduced in
+@sec-ros2-comms; for now it is enough to understand that sourcing makes a set of ROS 2
+packages available to the current shell, and that forgetting to do so is the first
+thing to check when a command is not found.
+
+## The computation graph
+
+With ROS 2 installed and sourced, we can describe the central abstraction that
+organizes every ROS 2 system: the **computation graph**. This is the runtime network
+of programs that make up a running robot, together with the connections over which
+they communicate. Its two fundamental elements are nodes and topics.
+
+A **node** is a single program with a specific, bounded responsibility — reading a
+sensor, estimating a pose, driving a motor. Nodes are the units into which a robot's
+software is decomposed, and the discipline of assigning each node one clear
+responsibility is what makes a ROS 2 system comprehensible and reusable.
+
+::: {.callout-note title="Definition"}
+A **node** is a participant in the ROS 2 computation graph: an independent process
+that performs computation and communicates with other nodes by publishing and
+subscribing to typed data streams, offering and calling services, and reading and
+setting parameters.
+:::
+
+A **topic** is a named channel over which nodes exchange messages. A node that produces
+data *publishes* it to a topic; any node interested in that data *subscribes* to the
+same topic. Crucially, publishers and subscribers are decoupled: a publisher does not
+know which nodes, if any, receive its messages, and a subscriber does not know which
+node produced them. They agree only on a topic name and a message type. This
+**publish–subscribe** pattern, examined in depth in @sec-ros2-comms, is what lets a
+system be assembled, extended, and rearranged without rewriting its components.
+
+The set of all nodes and the topics connecting them forms the computation graph. Two
+properties make this abstraction powerful. First, it is *dynamic*: nodes may join and
+leave at runtime, and the graph reconfigures itself through DDS discovery, with no
+central authority. Second, it is *inspectable*: because the graph is a live object, the
+tools introduced below can interrogate a running system to reveal exactly which nodes
+exist and how data flows among them. This inspectability is one of the most valuable
+practical features of ROS 2 and is central to debugging, which — following the
+diagnostic method of @sec-what-is-a-robot — begins by localizing a fault to a specific
+node or edge of the graph.
+
+## The `ros2` command-line tools
+
+ROS 2 provides a single unified command, `ros2`, whose subcommands inspect and
+interact with the computation graph. These tools are the primary means of exploring a
+running system, and fluency with them is expected in every later chapter. The most
+important subcommands fall into a few groups.
+
+**Running programs.** `ros2 run` launches a single node from an installed package, and
+`ros2 launch` starts many nodes at once from a *launch file* (introduced in
+@sec-sim).
+
+```bash
+ros2 run <package_name> <executable_name>
+ros2 launch <package_name> <launch_file>
+```
+
+**Inspecting nodes.** `ros2 node list` prints the names of all nodes currently in the
+graph, and `ros2 node info <node_name>` reports a node's publishers, subscribers,
+services, and actions.
+
+```bash
+ros2 node list
+ros2 node info /talker
+```
+
+**Inspecting topics.** The `ros2 topic` group is the most heavily used. `ros2 topic
+list` shows all active topics; `ros2 topic info` reports a topic's message type and how
+many publishers and subscribers it has; `ros2 topic echo` prints the messages flowing
+over a topic to the terminal; and `ros2 topic hz` measures a topic's publishing rate.
+
+```bash
+ros2 topic list
+ros2 topic info /chatter
+ros2 topic echo /chatter
+ros2 topic hz /chatter
+```
+
+**Inspecting interfaces.** `ros2 interface show <type>` prints the definition of a
+message, service, or action type, which is indispensable when working with an
+unfamiliar topic.
+
+Together these commands let a developer observe a running robot without modifying its
+code — listing its nodes, watching data move between them, and confirming that each
+part behaves as intended. The hands-on project applies exactly this workflow.
+
+## Hands-on project: run and inspect the talker and listener
+
+The objective of this project is to bring up a minimal two-node system and use the
+`ros2` command-line tools to observe its computation graph directly, establishing the
+inspection workflow relied on throughout the book. The companion package in
+`code/ch04-ros2-intro/` contains the launch file and notes referenced below; the
+talker and listener themselves ship with ROS 2 as part of the `demo_nodes_cpp`
+package.
+
+**Step 1 — Start the talker.** In a sourced terminal, run the publisher node, which
+publishes an incrementing string message to the `/chatter` topic once per second.
+
+```bash
+source /opt/ros/<distro>/setup.bash
+ros2 run demo_nodes_cpp talker
+```
+
+**Step 2 — Start the listener.** In a *second* terminal, source the environment again
+(recall that each shell is independent) and run the subscriber, which prints each
+message it receives from `/chatter`.
+
+```bash
+source /opt/ros/<distro>/setup.bash
+ros2 run demo_nodes_cpp listener
+```
+
+The listener should begin printing the messages the talker publishes. Note that the
+two nodes were started independently, in either order, and discovered each other with
+no configuration — a direct consequence of DDS peer-to-peer discovery.
+
+**Step 3 — Inspect the graph.** In a third sourced terminal, examine the running
+system without disturbing it.
+
+```bash
+ros2 node list          # expect /talker and /listener
+ros2 topic list         # expect /chatter among others
+ros2 topic info /chatter
+ros2 topic echo /chatter
+ros2 topic hz /chatter
+```
+
+Confirm that `/chatter` has one publisher and one subscriber, that `echo` shows the
+same messages the listener prints, and that `hz` reports approximately 1 Hz. Then, as a
+final observation, stop the listener with `Ctrl-C` and note that the talker continues
+unaffected: the nodes are genuinely independent. Restart the listener and observe that
+it resumes receiving messages, having rediscovered the talker automatically.
+
+## Exercises
+
+1. ⭐ With the talker running, use `ros2 node list`, `ros2 topic list`, and `ros2 topic echo /chatter` to enumerate the nodes and topics and print the live message stream. Record the message type reported by `ros2 topic info /chatter`.
+2. ⭐⭐ Open a fresh terminal, do *not* source the environment, and attempt `ros2 run demo_nodes_cpp talker`. Record the exact error, explain its cause in terms of the sourcing mechanism, and give the single command that resolves it.
+3. ⭐⭐ Start two talkers publishing to the same `/chatter` topic and a single listener. Using `ros2 topic info` and `ros2 topic hz`, explain what the listener receives and why, referring to the publish–subscribe decoupling described in this chapter.
+4. ⭐⭐⭐ Use `rqt_graph` to render the computation graph of the running talker/listener system. Reproduce the graph in your report and explain what each node and each edge represents, relating the diagram to the output of the command-line inspection tools.
+
+## Summary
+
+A capable robot is built not as one program but as many concurrent programs that must
+communicate reliably, and coordinating them is the distinct problem that ROS 2 solves.
+ROS 2 is a robotics middleware framework whose communication layer is built on the
+standardized DDS protocol. That foundation gives ROS 2 peer-to-peer discovery with no
+central master, configurable quality of service, suitability for real-time control,
+and built-in security — the properties whose absence limited ROS 1 and drove the
+community's migration. A ROS 2 system is organized as a *computation graph* of *nodes*
+that exchange messages over named *topics*; because this graph is a live, inspectable
+object, the `ros2` command-line tools can reveal exactly how a running robot is wired.
+Installing ROS 2 and, above all, sourcing its environment in every terminal are the
+practical prerequisites for everything that follows. With the vocabulary of nodes,
+topics, and the graph in place, @sec-ros2-comms develops the four communication
+patterns that constitute the full ROS 2 programming model.
+
+**Key terms:** middleware, ROS 2, DDS, Quality of Service, discovery, distribution,
+LTS, sourcing, computation graph, node, topic, publish–subscribe, `ros2` command-line
+tools.

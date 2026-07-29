@@ -1,0 +1,363 @@
+# Describing and Simulating a Robot {#sec-sim}
+
+::: {.callout-tip title="Learning objectives"}
+By the end of this chapter you will be able to:
+
+- Describe a robot's physical structure in URDF, distinguishing its links and joints and their visual, collision, and inertial properties.
+- Explain the TF2 transform tree, why transforms are time-stamped, and how frames relate a robot's parts and its sensors to the world.
+- Write launch files that start and configure a multi-node system reproducibly.
+- Spawn a robot in the Gazebo simulator, visualize its state and sensors in RViz, and drive it with teleoperation.
+- Explain the role of `ros2_control` in mediating between commands and simulated (or real) actuators.
+:::
+
+## Introduction
+
+The two preceding chapters established how ROS 2 programs are organized and how they
+communicate. This chapter uses that machinery to bring a complete robot into
+existence — first as a formal description of its body, then as a moving system inside a
+physics simulator. Working in simulation is not a compromise made for want of hardware;
+it is the standard practice of modern robotics. A simulator lets a developer test
+perception, control, and navigation against repeatable, fault-free, and physically
+plausible conditions before committing to hardware, and it lets an entire book's worth
+of projects run on a laptop. The concerns of transferring what works in simulation to a
+physical machine are taken up in @sec-hardware; until then, every robot in this book
+lives in simulation.
+
+Four ideas structure the chapter. A robot's body is described declaratively in
+**URDF**. The spatial relationships among its parts, its sensors, and the world are
+tracked by the **TF2** transform system. A system of nodes is brought up
+reproducibly by a **launch file**. And the described robot is embodied in the
+**Gazebo** simulator, observed in **RViz**, and actuated through **`ros2_control`**.
+The chapter's project assembles all four into the simulated differential-drive robot
+that serves as the running example for the rest of the book.
+
+## Describing a robot with URDF
+
+A robot's software must know the robot's physical structure: how long each link is,
+where the joints are, where each sensor sits. This information is captured in the
+**Unified Robot Description Format (URDF)**, an XML format that describes a robot as a
+collection of rigid bodies connected by joints.
+
+::: {.callout-note title="Definition"}
+**URDF (Unified Robot Description Format)** is an XML specification of a robot's
+kinematic and dynamic structure. It describes the robot as a set of **links** (rigid
+bodies) joined by **joints** (the movable or fixed connections between links), together
+with each link's visual appearance, collision geometry, and mass properties.
+:::
+
+### Links
+
+A **link** represents a single rigid part of the robot — a wheel, a chassis, a sensor
+housing. Each link carries up to three descriptions of itself, serving different
+purposes:
+
+- **Visual** geometry is what is drawn for a human observer, in RViz or Gazebo. It may
+  be a simple primitive (box, cylinder, sphere) or a detailed mesh, and its fidelity
+  affects only appearance.
+- **Collision** geometry is what the physics engine uses to detect contact. It is
+  usually a simpler shape than the visual geometry, because collision checking against
+  detailed meshes is expensive; a coarse box that encloses an intricate part is often
+  the right trade-off.
+- **Inertial** properties — mass and the inertia tensor — govern how the link responds
+  to forces in simulation. Omitting or misstating them is a frequent cause of
+  simulations that behave unphysically, such as a robot that jitters or tips over
+  without cause.
+
+A minimal link definition for the robot's chassis illustrates the three elements:
+
+```xml
+<link name="base_link">
+  <visual>
+    <geometry><box size="0.4 0.3 0.1"/></geometry>
+  </visual>
+  <collision>
+    <geometry><box size="0.4 0.3 0.1"/></geometry>
+  </collision>
+  <inertial>
+    <mass value="5.0"/>
+    <inertia ixx="0.05" ixy="0.0" ixz="0.0"
+             iyy="0.05" iyz="0.0" izz="0.08"/>
+  </inertial>
+</link>
+```
+
+### Joints
+
+A **joint** connects two links — a *parent* and a *child* — and defines how the child
+may move relative to the parent. The joint's `origin` places the child's frame relative
+to the parent's, which is how the robot's geometry is assembled: the wheels are
+positioned by the origins of the joints that attach them to the chassis. The joint's
+`type` determines the permitted motion. The types used most in mobile robotics are the
+following.
+
+| Joint type | Motion allowed | Typical use |
+| --- | --- | --- |
+| `fixed` | None; rigidly attached | Mounting a sensor to the chassis |
+| `continuous` | Unlimited rotation about an axis | A driven wheel |
+| `revolute` | Rotation about an axis, within limits | An arm joint |
+| `prismatic` | Linear sliding, within limits | A linear actuator |
+
+A continuous joint attaching the left wheel to the chassis, offset to the side and
+rotating about the wheel's axle, is written:
+
+```xml
+<joint name="left_wheel_joint" type="continuous">
+  <parent link="base_link"/>
+  <child link="left_wheel"/>
+  <origin xyz="0.0 0.16 0.0" rpy="0 0 0"/>
+  <axis xyz="0 1 0"/>
+</joint>
+```
+
+The links and joints together form a **tree**: every link except the root has exactly
+one parent joint, and there are no cycles. This tree is the robot's kinematic
+structure, and — as the next section shows — it is precisely the structure that the TF2
+system tracks at runtime.
+
+### Xacro
+
+Written by hand, URDF is verbose and repetitive: the left and right wheels differ only
+in a sign, yet each must be fully specified. **Xacro** (XML macros) is a preprocessor
+that adds constants, arithmetic, and macros to URDF, so that a wheel can be defined once
+as a macro and instantiated twice with different parameters. Xacro is expanded into
+plain URDF before use and is standard practice for any non-trivial robot; the companion
+code uses it, and the project below notes where.
+
+## The TF2 transform system
+
+A robot is a collection of parts, each with its own coordinate frame, all moving
+relative to one another and to the world. A laser scanner reports distances in the
+scanner's frame; the navigation system needs those obstacles expressed in the map's
+frame; the wheels turn in their own frames relative to the chassis. Relating quantities
+across these frames — and doing so consistently as the robot moves — is a pervasive need,
+and ROS 2 addresses it with a dedicated subsystem, **TF2**.
+
+::: {.callout-note title="Definition"}
+**TF2** is the ROS 2 transform library. It maintains a time-indexed tree of coordinate
+frames and the transforms between them, and it answers queries of the form: what is the
+pose of frame *A* expressed in frame *B*, at time *t*? Every frame has exactly one
+parent, so the transform between any two frames is found by composing transforms along
+the path connecting them in the tree.
+:::
+
+The transform tree mirrors the robot's structure but extends beyond its body. A typical
+mobile-robot tree runs `map → odom → base_link → (wheels, sensors)`: the world `map`
+frame, an `odom` frame that drifts smoothly with wheel odometry, the robot's
+`base_link`, and beneath it the frames of each wheel and sensor. Nodes *broadcast*
+transforms onto this tree — the `robot_state_publisher` node reads the URDF and
+publishes the fixed and joint-driven transforms of the robot's body, while localization
+(@sec-slam) publishes the `map → odom` transform — and any node can *look up* the
+transform between any two frames. @fig-tf-tree shows a representative tree.
+
+```{mermaid}
+%%| label: fig-tf-tree
+%%| fig-cap: "A typical TF2 transform tree relating the map, odometry, robot body, and sensor frames."
+%%{init: {'theme': 'base', 'themeVariables': {'fontSize': '18px'}, 'flowchart': {'curve': 'linear', 'nodeSpacing': 55, 'rankSpacing': 65, 'diagramPadding': 22, 'padding': 14, 'useMaxWidth': true}}}%%
+flowchart TD
+  map["map"]:::ext --> odom["odom"]:::think
+  odom --> base["base_link"]:::decide
+  base --> laser["laser_frame"]:::sense
+  base --> cam["camera_frame"]:::sense
+  base --> imu["imu_frame"]:::sense
+  classDef sense fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20;
+  classDef think fill:#E3F2FD,stroke:#1565C0,color:#0D47A1;
+  classDef decide fill:#FFF8E1,stroke:#F9A825,color:#E65100;
+  classDef ext fill:#ECEFF1,stroke:#546E7A,color:#263238;
+```
+
+### Why transforms are time-stamped
+
+The single most important property of TF2 is that every transform is **stamped with the
+time at which it held**. A robot's frames are in constant motion, and sensor data
+arrives with latency, so relating two quantities requires knowing not just *how* the
+frames relate but *when*. Consider fusing a laser scan with the robot's pose: the scan
+was captured at the instant the beam swept the room, and the correct pose to pair with
+it is the pose at *that* instant, not the pose now. Because TF2 stores a short history
+of each transform, a node can request the transform "at the time the scan was taken"
+and obtain a physically correct answer, interpolating between stored samples as needed.
+
+::: {.callout-important title="Time is not an afterthought"}
+Beginners frequently treat transforms as if they were static, looking up "the" pose of
+a sensor and pairing it with data of a different age. In a moving robot this produces
+errors that grow with speed and latency and that are notoriously hard to diagnose,
+because the geometry is correct and only the *timing* is wrong. Following the diagnostic
+method of @sec-what-is-a-robot, a perception result that is subtly and consistently
+displaced — especially when the robot moves fast — should prompt an immediate
+check of transform timestamps. Always request a transform at the timestamp of the data
+it will be combined with.
+:::
+
+A related failure is a **broken tree**: if some node fails to publish a transform, the
+tree splits into disconnected pieces and any lookup that must cross the gap fails. The
+command `ros2 run tf2_tools view_frames` renders the current tree to a file, making a
+missing link immediately visible; it is the first tool to reach for when a transform
+lookup fails.
+
+## Launch files
+
+The robot described so far already requires several nodes running together —
+`robot_state_publisher`, the simulator, a teleoperation node, and more — each needing
+its own parameters and, sometimes, topic remappings. Starting these by hand in separate
+terminals, in the right order, with the right arguments, is tedious and error-prone. A
+**launch file** solves this by describing an entire system declaratively and bringing
+it up with one command.
+
+In ROS 2, launch files are typically written in Python, which makes them
+programmable: they can compute parameters, read the URDF from disk, include other
+launch files, and conditionally start nodes. A launch file returns a `LaunchDescription`
+listing the actions to perform. The following excerpt starts the
+`robot_state_publisher` with a robot description and a teleoperation node:
+
+```python
+from launch import LaunchDescription
+from launch_ros.actions import Node
+
+
+def generate_launch_description():
+    return LaunchDescription([
+        Node(
+            package="robot_state_publisher",
+            executable="robot_state_publisher",
+            parameters=[{"robot_description": robot_description_xml}],
+        ),
+        Node(
+            package="teleop_twist_keyboard",
+            executable="teleop_twist_keyboard",
+            output="screen",
+            prefix="xterm -e",  # run in its own terminal for key input
+        ),
+    ])
+```
+
+Launched with `ros2 launch <package> <file>` (introduced in @sec-ros2-start), such a
+file brings up the whole system reproducibly. Launch files are how every multi-node
+project in this book is started, and the companion code for each chapter provides one.
+
+## Simulation with Gazebo and RViz
+
+A URDF describes a robot but does not make it move; for that the robot must be placed in
+a world governed by physics. **Gazebo** is the simulator used throughout this book. It
+provides a physics engine that integrates the robot's dynamics — applying the inertial
+properties from the URDF — a rendering of the world, and, critically, simulated
+**sensors and actuators** that publish and subscribe to ordinary ROS 2 topics. This last
+point is what makes simulation so valuable: a Gazebo-simulated laser publishes the same
+`sensor_msgs/LaserScan` messages as a real one, so the perception and navigation code
+developed against the simulator is the very same code that will run on hardware.
+
+A common confusion deserves clarifying. Gazebo and RViz look superficially similar —
+both show a three-dimensional robot — but they do fundamentally different things.
+
+::: {.callout-important title="Gazebo simulates; RViz visualizes"}
+**Gazebo** is a *simulator*: it computes physics and generates sensor data, standing in
+for the real world. **RViz** is a *visualizer*: it draws what the robot's software
+believes to be true — the transform tree, the incoming laser scans, the planned path,
+the map — from the ROS 2 topics and TF2. Gazebo answers "what is physically happening";
+RViz answers "what does the robot think is happening." Confusing the two leads to
+misreading a display; keeping them distinct is essential to debugging, because a
+discrepancy between them often *is* the bug.
+:::
+
+**RViz** subscribes to topics and TF2 and renders them as configurable *displays*: a
+`RobotModel` display draws the URDF posed by the transform tree, a `LaserScan` display
+plots range returns as points, a `Path` display shows a planned trajectory. Because RViz
+shows the robot's internal beliefs, it is the primary window into perception and
+navigation in later chapters, and reading it correctly is a skill developed across them.
+
+Beyond Gazebo, high-fidelity photorealistic simulation — needed for learning-based
+perception and control — is provided by NVIDIA Isaac Sim, which @sec-rl introduces for
+reinforcement learning. Gazebo remains the workhorse for the intervening chapters
+because it is lightweight, ROS 2-native, and sufficient for the geometry and dynamics of
+a wheeled robot.
+
+## `ros2_control` basics
+
+A final layer connects commands to motion. A navigation system produces an abstract
+command — a desired forward and turning velocity — but a robot moves by turning
+individual wheels, and something must translate between the two and drive the actuators
+in a timed loop. That something is **`ros2_control`**, a standardized framework for
+robot control in ROS 2.
+
+`ros2_control` separates two concerns. A **hardware interface** abstracts the actuators,
+exposing their command and state to the rest of the framework; the same controller can
+therefore drive a simulated robot or a physical one merely by swapping the interface
+underneath it. A **controller** implements a control law that reads state and writes
+commands at a fixed rate. For the differential-drive robot, the relevant controller is
+the standard *differential-drive controller*, which subscribes to
+`geometry_msgs/Twist` velocity commands on the `cmd_vel` topic, computes the
+corresponding left and right wheel speeds from the robot's wheel geometry, and publishes
+the resulting odometry and transforms. Its counterpart, a *joint-state broadcaster*,
+publishes the wheel positions so that `robot_state_publisher` and TF2 reflect the
+robot's true configuration.
+
+The importance of this abstraction is that the higher layers of the robot — teleoperation
+in this chapter, navigation in @sec-nav2 — need only publish `cmd_vel`. Whether that
+command turns simulated or real wheels is a matter of which hardware interface is
+loaded, which is exactly the property that makes simulation-first development transfer
+to hardware.
+
+## Hands-on project: model and drive a differential-drive robot
+
+The objective of this project is to assemble everything in the chapter into the
+book's running example: a differential-drive mobile robot, described in URDF, spawned in
+Gazebo, visualized in RViz, and driven by keyboard teleoperation. The complete package —
+Xacro description, launch files, and controller configuration — is in
+`code/ch06-sim-robot/`; the steps below outline the workflow it automates.
+
+**Step 1 — Describe the robot.** Model the robot in Xacro: a `base_link` chassis, two
+`continuous`-joint driven wheels, and a `fixed`-joint passive caster for balance, with
+visual, collision, and inertial properties for each link. Confirm the description is
+well-formed by publishing it with `robot_state_publisher` and viewing the transform
+tree with `ros2 run tf2_tools view_frames`, verifying that every link appears and the
+tree is connected.
+
+**Step 2 — Spawn in Gazebo.** Launch Gazebo with an empty world and spawn the robot from
+its description. Attach the `ros2_control` differential-drive controller and
+joint-state broadcaster so that the wheels are actuated and their state is published.
+Confirm with `ros2 topic list` that `cmd_vel` and `odom` are present.
+
+**Step 3 — Visualize in RViz.** Start RViz and add a `RobotModel` display, a `TF`
+display, and an `Odometry` display. The robot should appear posed correctly, and its
+frames should track its motion. This confirms that the description, the transforms, and
+the simulator agree.
+
+**Step 4 — Drive.** Run a teleoperation node that publishes `geometry_msgs/Twist`
+messages to `cmd_vel` from keyboard input.
+
+```bash
+ros2 run teleop_twist_keyboard teleop_twist_keyboard
+```
+
+Driving the robot with the keyboard, observe it move in Gazebo and its `odom` frame
+follow in RViz. This closes the loop from a declarative body description to a moving,
+observable robot — the platform on which the perception and navigation of later parts
+are built.
+
+## Exercises
+
+1. ⭐ Add a sensor to the robot. Attach a laser scanner (or a camera) to `base_link` with a `fixed` joint, give it a simulated-sensor plugin so it publishes to a topic in Gazebo, and confirm the data appears with `ros2 topic echo` and in an RViz display.
+2. ⭐⭐ Deliberately break the transform tree — for instance, by preventing one transform from being published — then use `ros2 run tf2_tools view_frames` to diagnose the split, explain in terms of the tree why the affected lookups fail, and repair it.
+3. ⭐⭐ Retune the robot from its launch file alone: change the wheel separation or a controller parameter without editing the URDF source, and explain how the launch file and `ros2_control` configuration made this possible.
+4. ⭐⭐⭐ Visualize the robot's live sensor data in RViz with the robot under teleoperation, and write a short account of each display you added — the topic and frame it reads, what it shows, and how, following the Gazebo-versus-RViz distinction, you would use a discrepancy between the display and the simulation to localize a fault.
+
+## Summary
+
+A robot is brought into simulation through four cooperating pieces. Its physical
+structure is described declaratively in URDF as a tree of *links* connected by *joints*,
+where each link carries visual, collision, and inertial properties for rendering,
+contact, and dynamics respectively, and Xacro tames the format's verbosity. The spatial
+relationships among the robot's frames, its sensors, and the world are tracked by the
+*TF2* transform tree, whose defining feature is that transforms are time-stamped, so
+that data captured at different instants can be related correctly as the robot moves.
+*Launch files* start and configure the many nodes of a system reproducibly with one
+command. The described robot is embodied in the *Gazebo* simulator, which computes
+physics and generates ROS 2-native sensor and actuator data, while *RViz* visualizes what
+the robot's software believes — a distinction central to debugging. Finally,
+*`ros2_control`* mediates between abstract velocity commands and wheel motion through a
+hardware interface and controller, so that the same higher-level code drives simulated
+and real robots alike. The differential-drive robot assembled here is the platform on
+which the perception (Part III) and navigation (Part IV) of the following chapters are
+built.
+
+**Key terms:** URDF, link, joint, visual/collision/inertial geometry, Xacro, TF2,
+transform tree, time-stamped transform, launch file, Gazebo, RViz, `ros2_control`,
+hardware interface, controller, differential-drive controller.

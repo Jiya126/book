@@ -1,0 +1,24 @@
+# Python dependencies for the companion code.
+# ROS 2 itself is installed separately (see Appendix A), not via pip.
+
+numpy
+matplotlib
+opencv-python
+
+# Object detection (Chapter 8) — pulls in PyTorch; large download.
+ultralytics
+
+# Decision-making (Chapter 13)
+py_trees
+
+# Machine learning (Chapter 14)
+scikit-learn
+joblib
+
+# Reinforcement learning (Chapter 15)
+gymnasium
+stable-baselines3
+
+# Language agents (Chapter 16) — OPTIONAL. Only needed for real LLM planning;
+# the conversational robot and capstone run fully in mock mode without it.
+# openai

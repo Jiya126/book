@@ -1,0 +1,105 @@
+# From Simulation to Real Hardware {#sec-hardware}
+
+The book is deliberately simulation-first: every project runs on a laptop, with no
+hardware required (@sec-what-is-a-robot, @sec-sim). This is the right way to *learn*,
+because it removes cost, safety, and repair from the path between an idea and a running
+robot. But simulation is a means, not an end, and many readers will want to move their
+work onto a physical robot. This appendix explains what that transition involves, what
+changes, and where to obtain hardware. It is orientation rather than a build manual;
+specific platforms are best followed through their own, maintained documentation.
+
+## Why simulation transfers — and where it does not
+
+Because the book builds on ROS 2, a great deal of what you have written transfers to
+hardware unchanged. Nodes, topics, services, and actions (@sec-ros2-comms) behave
+identically whether the data originates in Gazebo or in a real sensor, and this is the
+central practical benefit of building on a middleware: the *software architecture* is
+the same in both settings. A perception node subscribing to a camera topic does not
+know or care whether the image came from a simulated or a physical camera.
+
+What does not transfer for free is everything the simulator was quietly getting right.
+Real sensors are noisier and occasionally fail; real actuators have backlash, latency,
+and limits the model omitted; timing is no longer perfectly clean; and the environment
+contains lighting, textures, and obstacles no simulation fully anticipated. This is the
+**reality gap** discussed for learned systems in @sec-ml-foundations and @sec-rl, and
+it applies, in gentler form, to classical systems too. The consequence is a shift in
+where effort goes: on hardware, calibration, tuning, and robust error handling consume
+far more time than on the ideal simulated robot.
+
+## Low-cost hardware options
+
+A first physical robot should be inexpensive, well-documented, and supported by ROS 2,
+so that time is spent on robotics rather than on bringing up an unsupported board. Two
+broad routes exist.
+
+**Buy a supported platform.** The most direct path is a small differential-drive robot
+designed for ROS 2 education — the same morphology used throughout this book. The
+TurtleBot family is the reference example, is officially ROS 2 supported, and comes with
+extensive documentation and tutorials.
+
+- TurtleBot: <https://www.turtlebot.com>
+- TurtleBot 4 user manual: <https://turtlebot.github.io/turtlebot4-user-manual/>
+
+**Build from components.** A more educational, lower-cost route assembles a robot from a
+single-board computer, motors with encoders, and a small sensor suite (@sec-anatomy). A
+**Raspberry Pi** is the common choice of compute for modest workloads; an **NVIDIA
+Jetson** is preferred when on-board neural-network inference is required, as in the
+perception and learning chapters.
+
+- Raspberry Pi: <https://www.raspberrypi.com>
+- NVIDIA Jetson (embedded compute): <https://developer.nvidia.com/embedded-computing>
+
+For very resource-constrained microcontrollers that cannot run full ROS 2, the
+**micro-ROS** project brings ROS 2 concepts to embedded hardware and is worth knowing
+about for sensor and motor-controller nodes.
+
+- micro-ROS: <https://micro.ros.org>
+
+## Bringing up a real robot
+
+The bring-up of a physical robot follows a predictable sequence, each step of which has
+a direct counterpart in the simulated projects.
+
+1. **Drivers.** Each sensor and each motor controller needs a ROS 2 driver node that
+   publishes its data (or accepts its commands) on standard topics. Choosing hardware
+   with existing ROS 2 drivers avoids writing these from scratch.
+2. **Description and `ros2_control`.** The URDF model of @sec-sim is reused, but now
+   `ros2_control` (@sec-sim) drives real actuators through a hardware interface rather
+   than a simulated one. The same controllers, reconfigured, apply.
+3. **Calibration.** Cameras must be calibrated (@sec-cv), and the transforms between
+   sensors and the robot body (the TF tree of @sec-sim) must be measured rather than
+   assumed. Poor calibration is the most common cause of a robot that "works in
+   simulation but not in reality."
+4. **State estimation and navigation.** The `robot_localization` fusion of @sec-fusion,
+   the SLAM and localization of @sec-slam, and the Nav2 stack of @sec-nav2 run as
+   before, but require retuning against real sensor noise and real dynamics.
+
+Because the software is the same, the difference is one of *tuning and robustness*, not
+of rewriting — which is precisely why the simulation-first approach is a sound
+investment rather than a detour.
+
+## Safety
+
+A simulated robot cannot injure anyone or damage property; a physical one can, and the
+transition to hardware brings genuine responsibility. A few practices are essential
+rather than optional.
+
+::: {.callout-important title="Safety is a hard requirement, not a feature"}
+Provide a reliable means to stop the robot immediately — a hardware emergency stop, or
+at minimum a software kill switch that cuts motor power — and test that it works before
+the robot first moves under its own control. Begin every new behaviour at low speed,
+with the robot on blocks or in a clear, bounded area, and with a person ready to
+intervene. Never let a robot with untested autonomy operate at speed near people. The
+recovery behaviours of @sec-nav2 reduce, but do not eliminate, the need for a human
+fallback while a system is being brought up.
+:::
+
+## A realistic expectation
+
+Moving a project from simulation to hardware typically reveals problems the simulator
+concealed, and the first physical run of a behaviour that worked perfectly in Gazebo will
+usually disappoint. This is normal and is itself instructive: the gap between the two is
+where much of practical robotics lives. Approached patiently — one calibrated sensor and
+one retuned parameter at a time — the same system that ran in simulation will run in the
+world, and the reader will have experienced the full arc from concept to physical
+autonomy that defines the field.
